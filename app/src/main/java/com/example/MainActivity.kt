@@ -86,6 +86,7 @@ class MainActivity : ComponentActivity() {
                             onSelectRadarFrame = { idx -> viewModel.selectRadarFrame(idx) },
                             onRadarZoomIn = { viewModel.zoomRadarIn() },
                             onRadarZoomOut = { viewModel.zoomRadarOut() },
+                            onSetRadarZoom = { z -> viewModel.setRadarZoom(z) },
                             onRetryRadar = { viewModel.loadRainRadar() },
                             onDismissLocationMessage = { viewModel.clearLocationMessage() }
                         )

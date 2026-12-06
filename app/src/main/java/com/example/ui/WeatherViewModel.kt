@@ -69,7 +69,7 @@ data class RainRadarUiState(
     val radarData: RainRadarData? = null,
     val selectedFrameIndex: Int = 0,
     val isPlaying: Boolean = false,
-    val zoomLevel: Int = 6,
+    val zoomLevel: Int = 8,
     val errorMessage: String? = null
 )
 
@@ -322,11 +322,15 @@ class WeatherViewModel(
     }
 
     fun zoomRadarIn() {
-        _radarState.update { it.copy(zoomLevel = (it.zoomLevel + 1).coerceAtMost(7)) }
+        _radarState.update { it.copy(zoomLevel = (it.zoomLevel + 1).coerceAtMost(11)) }
     }
 
     fun zoomRadarOut() {
         _radarState.update { it.copy(zoomLevel = (it.zoomLevel - 1).coerceAtLeast(4)) }
+    }
+
+    fun setRadarZoom(zoom: Int) {
+        _radarState.update { it.copy(zoomLevel = zoom.coerceIn(4, 11)) }
     }
 
     private fun loadWeather(city: CityLocation, isRefresh: Boolean) {

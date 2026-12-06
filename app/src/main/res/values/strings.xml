@@ -28,5 +28,6 @@
     <string name="cd_radar_play_pause">雨雲レーダー再生または一時停止</string>
     <string name="cd_radar_zoom_in">レーダー地図を拡大</string>
     <string name="cd_radar_zoom_out">レーダー地図を縮小</string>
+    <string name="cd_radar_recenter">選択地点に地図の中心を戻す</string>
     <string name="cd_widget_refresh">ウィジェットの天気を更新</string>
 </resources>

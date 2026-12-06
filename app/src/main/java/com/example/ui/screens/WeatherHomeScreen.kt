@@ -129,6 +129,7 @@ fun WeatherHomeScreen(
     onSelectRadarFrame: (Int) -> Unit,
     onRadarZoomIn: () -> Unit,
     onRadarZoomOut: () -> Unit,
+    onSetRadarZoom: (Int) -> Unit,
     onRetryRadar: () -> Unit,
     onDismissLocationMessage: () -> Unit
 ) {
@@ -238,6 +239,7 @@ fun WeatherHomeScreen(
                         onSelectRadarFrame = onSelectRadarFrame,
                         onRadarZoomIn = onRadarZoomIn,
                         onRadarZoomOut = onRadarZoomOut,
+                        onSetRadarZoom = onSetRadarZoom,
                         onRetryRadar = onRetryRadar
                     )
                 }
@@ -357,6 +359,7 @@ private fun WeatherContentBody(
     onSelectRadarFrame: (Int) -> Unit,
     onRadarZoomIn: () -> Unit,
     onRadarZoomOut: () -> Unit,
+    onSetRadarZoom: (Int) -> Unit,
     onRetryRadar: () -> Unit
 ) {
     BoxWithConstraints(
@@ -430,6 +433,7 @@ private fun WeatherContentBody(
                             onSelectFrame = onSelectRadarFrame,
                             onZoomIn = onRadarZoomIn,
                             onZoomOut = onRadarZoomOut,
+                            onSetZoom = onSetRadarZoom,
                             onRetry = onRetryRadar
                         )
                     }
@@ -499,6 +503,7 @@ private fun WeatherContentBody(
                         onSelectFrame = onSelectRadarFrame,
                         onZoomIn = onRadarZoomIn,
                         onZoomOut = onRadarZoomOut,
+                        onSetZoom = onSetRadarZoom,
                         onRetry = onRetryRadar
                     )
                 }
