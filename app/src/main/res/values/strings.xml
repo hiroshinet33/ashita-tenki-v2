@@ -1,0 +1,32 @@
+<resources>
+    <string name="app_name">あした天気</string>
+    <string name="cd_change_city">地域を変更</string>
+    <string name="cd_current_location">現在地の天気を取得</string>
+    <string name="cd_refresh_weather">天気予報を更新</string>
+    <string name="cd_back">戻る</string>
+    <string name="cd_clear_search">検索文字をクリア</string>
+    <string name="cd_remove_saved_city">保存した地域を削除</string>
+    <string name="cd_weather_illustration">天気のイラスト</string>
+    <string name="tomorrow_label">明日の天気</string>
+    <string name="today_label">今日</string>
+    <string name="search_city_title">地域を選択</string>
+    <string name="search_city_hint">都市名を入力（例：東京、大阪、札幌）</string>
+    <string name="use_current_location">現在地を使う</string>
+    <string name="popular_cities_title">主な都市</string>
+    <string name="saved_cities_title">保存した地域</string>
+    <string name="search_results_title">検索結果</string>
+    <string name="no_search_results">該当する地域が見つかりませんでした</string>
+    <string name="loading_weather">天気データを取得しています…</string>
+    <string name="error_loading_weather">天気データを取得できませんでした</string>
+    <string name="retry">再試行</string>
+    <string name="outfit_section_title">明日の服装・上着アドバイス</string>
+    <string name="hourly_section_title">明日の時間帯別予報</string>
+    <string name="lifestyle_section_title">明日のお出かけ・生活指数</string>
+    <string name="weekly_section_title">7日間の天気予報</string>
+    <string name="radar_section_title">雨雲レーダー（世界・国内対応）</string>
+    <string name="widget_description">明日の天気・前日比・おすすめの上着・降水確率をホーム画面に表示</string>
+    <string name="cd_radar_play_pause">雨雲レーダー再生または一時停止</string>
+    <string name="cd_radar_zoom_in">レーダー地図を拡大</string>
+    <string name="cd_radar_zoom_out">レーダー地図を縮小</string>
+    <string name="cd_widget_refresh">ウィジェットの天気を更新</string>
+</resources>
