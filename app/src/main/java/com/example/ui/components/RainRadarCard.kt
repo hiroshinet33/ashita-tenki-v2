@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -26,10 +27,12 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -65,6 +68,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import coil.ImageLoader
 import coil.compose.AsyncImage
+import coil.disk.DiskCache
 import coil.request.ImageRequest
 import com.example.R
 import com.example.data.remote.NetworkModule
@@ -104,6 +108,12 @@ fun RainRadarCard(
     val imageLoader = remember(context) {
         ImageLoader.Builder(context)
             .okHttpClient(NetworkModule.okHttpClient)
+            .diskCache {
+                DiskCache.Builder()
+                    .directory(context.cacheDir.resolve("radar_tile_cache"))
+                    .maxSizeBytes(50L * 1024 * 1024)
+                    .build()
+            }
             .crossfade(false)
             .build()
     }
@@ -130,11 +140,12 @@ fun RainRadarCard(
     }
 
     Card(
-        shape = RoundedCornerShape(26.dp),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
+            containerColor = MaterialTheme.colorScheme.surface
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.9f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("rain_radar_card")
@@ -145,48 +156,49 @@ fun RainRadarCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Radar,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.Radar,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.radar_section_title),
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = stringResource(R.string.radar_section_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        text = "${city.name}周辺の現在〜直近の降水エコー · スライダーで時間を移動",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Normal),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
 
                 if (currentFrame != null) {
+                    Spacer(modifier = Modifier.width(8.dp))
                     val timeLabel = remember(currentFrame.timestampSec) {
                         SimpleDateFormat("HH:mm", Locale.JAPAN)
                             .format(Date(currentFrame.timestampSec * 1000L))
                     }
                     Surface(
-                        color = if (currentFrame.isForecast) {
-                            MaterialTheme.colorScheme.secondaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.primaryContainer
-                        },
-                        shape = RoundedCornerShape(10.dp)
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        shape = RoundedCornerShape(12.dp)
                     ) {
                         Text(
-                            text = if (currentFrame.isForecast) "$timeLabel 予想" else "$timeLabel 実況",
+                            text = if (currentFrame.isForecast) "$timeLabel · 予想" else "$timeLabel · 実況",
                             style = MaterialTheme.typography.labelMedium,
-                            color = if (currentFrame.isForecast) {
-                                MaterialTheme.colorScheme.onSecondaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onPrimaryContainer
-                            },
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                         )
                     }
                 }
@@ -334,7 +346,7 @@ fun RainRadarCard(
                                     val baseTileUrl = if (useGsi) {
                                         "https://cyberjapandata.gsi.go.jp/xyz/pale/$zoom/$tileX/$tileY.png"
                                     } else {
-                                        "https://a.basemaps.cartocdn.com/rastertiles/voyager/$zoom/$tileX/$tileY@2x.png"
+                                        "https://tile.openstreetmap.org/$zoom/$tileX/$tileY.png"
                                     }
                                     AsyncImage(
                                         model = ImageRequest.Builder(context)
@@ -469,7 +481,7 @@ fun RainRadarCard(
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             val locPrefix = if (city.isCurrentLocation) "現在地連動" else "選択地点"
-                            val detailSuffix = city.admin1?.takeIf { it != city.name }?.let { "・$it" }.orEmpty()
+                            val detailSuffix = city.region?.takeIf { it.isNotBlank() && it != city.name }?.let { "・$it" }.orEmpty()
                             Text(
                                 text = "$locPrefix: ${city.name}$detailSuffix",
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
@@ -597,7 +609,7 @@ fun RainRadarCard(
                             .align(Alignment.BottomEnd)
                             .padding(8.dp)
                     ) {
-                        val sourceLabel = if (useJapanGsiBase) "地理院タイル / RainViewer" else "CARTO / RainViewer"
+                        val sourceLabel = if (useJapanGsiBase) "地理院タイル / RainViewer" else "OSM / RainViewer"
                         Text(
                             text = "$sourceLabel · z$zoom",
                             style = MaterialTheme.typography.labelSmall,
@@ -652,32 +664,109 @@ fun RainRadarCard(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    FilledIconButton(
+                    FilledTonalButton(
                         onClick = onTogglePlay,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ),
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
                             .testTag("radar_play_button")
                     ) {
                         Icon(
                             imageVector = if (radarState.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            contentDescription = stringResource(R.string.cd_radar_play_pause)
+                            contentDescription = stringResource(R.string.cd_radar_play_pause),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = if (radarState.isPlaying) "停止" else "再生",
+                            style = MaterialTheme.typography.labelMedium
                         )
                     }
 
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(10.dp))
 
-                    Slider(
-                        value = radarState.selectedFrameIndex.toFloat(),
-                        onValueChange = { onSelectFrame(it.roundToInt()) },
-                        valueRange = 0f..(frames.lastIndex.coerceAtLeast(1)).toFloat(),
-                        steps = (frames.size - 2).coerceAtLeast(0),
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("radar_slider")
+                    Column(modifier = Modifier.weight(1f)) {
+                        Slider(
+                            value = radarState.selectedFrameIndex.toFloat(),
+                            onValueChange = { onSelectFrame(it.roundToInt()) },
+                            valueRange = 0f..(frames.lastIndex.coerceAtLeast(1)).toFloat(),
+                            steps = (frames.size - 2).coerceAtLeast(0),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("radar_slider")
+                        )
+                        val fmt = remember { SimpleDateFormat("HH:mm", Locale.JAPAN) }
+                        val firstLabel = remember(frames.first()) { fmt.format(Date(frames.first().timestampSec * 1000L)) }
+                        val midLabel = remember(frames[frames.size / 2]) { fmt.format(Date(frames[frames.size / 2].timestampSec * 1000L)) }
+                        val lastLabel = remember(frames.last()) { fmt.format(Date(frames.last().timestampSec * 1000L)) }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(firstLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(midLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(lastLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "強さ:",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        RadarLegendSwatch(Color(0xFF88D8F7), "弱")
+                        RadarLegendSwatch(Color(0xFF2196F3), "中")
+                        RadarLegendSwatch(Color(0xFFFFEB3B), "強")
+                        RadarLegendSwatch(Color(0xFFF44336), "激しい雨")
+                    }
+                    Text(
+                        text = if (useJapanGsiBase) "地理院 / RainViewer" else "OSM / RainViewer",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun RadarLegendSwatch(color: Color, label: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(width = 12.dp, height = 7.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(color)
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 

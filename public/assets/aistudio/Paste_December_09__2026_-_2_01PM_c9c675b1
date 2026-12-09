@@ -1,0 +1,905 @@
+import {
+  ClothingTier,
+  DailyWeatherSummary,
+  DayComparison,
+  HourlyWeatherPoint,
+  LifeIndices,
+  OuterwearLevel,
+  OutfitGender,
+  OutfitRecommendation,
+  OutfitStyleMode,
+  TempSensitivity,
+  TimeOfDaySlot,
+  WeatherLocation,
+} from '../types/weather';
+import {isRainyOrSnowyCode} from './weatherCodes';
+
+interface PeriodDefinition {
+  period: '朝' | '昼' | '夕' | '夜';
+  timeRange: string;
+  hours: number[];
+}
+
+const PERIOD_DEFS: PeriodDefinition[] = [
+  {period: '朝', timeRange: '6–9時', hours: [6, 7, 8, 9]},
+  {period: '昼', timeRange: '11–15時', hours: [11, 12, 13, 14, 15]},
+  {period: '夕', timeRange: '16–19時', hours: [16, 17, 18, 19]},
+  {period: '夜', timeRange: '20–23時', hours: [20, 21, 22, 23]},
+];
+
+function avg(nums: number[]): number {
+  if (nums.length === 0) return 0;
+  return nums.reduce((a, b) => a + b, 0) / nums.length;
+}
+
+function pickRepresentativeCode(points: HourlyWeatherPoint[], fallbackCode: number): number {
+  if (points.length === 0) return fallbackCode;
+  // Prioritize rainy/snowy codes if any hour in the period has precipitation weather
+  const precipPoint = points.find((p) => isRainyOrSnowyCode(p.weatherCode));
+  if (precipPoint) return precipPoint.weatherCode;
+  return points[Math.floor(points.length / 2)].weatherCode;
+}
+
+function getTierFromEffectiveTemp(effectiveTemp: number): ClothingTier {
+  if (effectiveTemp < 7) return 1;
+  if (effectiveTemp < 12) return 2;
+  if (effectiveTemp < 16) return 3;
+  if (effectiveTemp < 21) return 4;
+  if (effectiveTemp < 26) return 5;
+  return 6;
+}
+
+type RegionalZone =
+  | 'okinawa'
+  | 'philippines'
+  | 'indonesia'
+  | 'malaysia'
+  | 'vietnam'
+  | 'hongkong'
+  | 'cold_region'
+  | 'default';
+
+function detectRegionalZone(location?: WeatherLocation): RegionalZone {
+  if (!location) return 'default';
+  const text = `${location.id} ${location.name} ${location.region ?? ''}`.toLowerCase();
+  if (text.includes('naha') || text.includes('那覇') || text.includes('沖縄')) return 'okinawa';
+  if (text.includes('cebu') || text.includes('セブ') || text.includes('フィリピン') || text.includes('マニラ'))
+    return 'philippines';
+  if (text.includes('jakarta') || text.includes('ジャカルタ') || text.includes('インドネシア') || text.includes('バリ'))
+    return 'indonesia';
+  if (
+    text.includes('kualalumpur') ||
+    text.includes('クアラルンプール') ||
+    text.includes('マレーシア') ||
+    text.includes('ペナン')
+  )
+    return 'malaysia';
+  if (text.includes('danang') || text.includes('ダナン') || text.includes('ベトナム') || text.includes('ホーチミン') || text.includes('ハノイ'))
+    return 'vietnam';
+  if (text.includes('hongkong') || text.includes('香港')) return 'hongkong';
+  if (
+    text.includes('sapporo') ||
+    text.includes('札幌') ||
+    text.includes('北海道') ||
+    text.includes('sendai') ||
+    text.includes('仙台') ||
+    text.includes('bishkek') ||
+    text.includes('ビシュケク') ||
+    text.includes('tianjin') ||
+    text.includes('天津')
+  ) {
+    return 'cold_region';
+  }
+  return 'default';
+}
+
+function buildTimeSlotAdvice(
+  periodDef: PeriodDefinition,
+  day: DailyWeatherSummary,
+  style: OutfitStyleMode,
+  sensitivityOffset: number,
+  gender: OutfitGender,
+  regionalZone: RegionalZone
+): TimeOfDaySlot {
+  const matching = day.hourly.filter((h) => periodDef.hours.includes(h.hour));
+  const temp = matching.length > 0 ? Math.round(avg(matching.map((m) => m.temperature))) : Math.round((day.tempMax + day.tempMin) / 2);
+  const apparentTemp =
+    matching.length > 0
+      ? Math.round(avg(matching.map((m) => m.apparentTemperature)))
+      : Math.round((day.apparentTempMax + day.apparentTempMin) / 2);
+  const precipitationProbability =
+    matching.length > 0
+      ? Math.max(...matching.map((m) => m.precipitationProbability))
+      : day.precipitationProbabilityMax;
+  const windSpeed =
+    matching.length > 0
+      ? Number(Math.max(...matching.map((m) => m.windSpeed)).toFixed(1))
+      : day.windSpeedMax;
+  const weatherCode = pickRepresentativeCode(matching, day.weatherCode);
+
+  const windPenalty = windSpeed >= 6 ? 2 : windSpeed >= 4 ? 1 : 0;
+  const felt = apparentTemp - windPenalty + sensitivityOffset;
+
+  let outerwearNeed: '必須' | '推奨' | '不要' = '不要';
+  let keyItem = '';
+  let clothingTip = '';
+
+  if (felt < 8) {
+    outerwearNeed = '必須';
+    keyItem =
+      style === 'work'
+        ? gender === 'male'
+          ? 'ウールコート＋スーツ/ニット'
+          : 'ロングコート＋タートルニット'
+        : gender === 'male'
+          ? 'ダウン・中綿ジャケット'
+          : 'ダウンコート＋厚手ニット';
+    clothingTip = windSpeed >= 5 ? '冷たい風を防ぐ厚手アウターを' : '防寒アウターと首元の保温が安心';
+  } else if (felt < 13) {
+    outerwearNeed = '必須';
+    keyItem =
+      style === 'work'
+        ? gender === 'male'
+          ? 'ステンカラーコート・ジャケット'
+          : 'トレンチ・ノーカラーコート'
+        : gender === 'male'
+          ? 'マウンテンパーカー・ブルゾン'
+          : 'ボア・キルティングブルゾン';
+    clothingTip = '裏地付きの上着でしっかり保温';
+  } else if (felt < 18) {
+    outerwearNeed = '推奨';
+    keyItem =
+      style === 'work'
+        ? gender === 'male'
+          ? 'テーラードジャケット＋シャツ'
+          : 'ジャケット＋とろみブラウス'
+        : gender === 'male'
+          ? 'パーカー・薄手ジャケット'
+          : 'カーディガン・ライトブルゾン';
+    clothingTip = 'さっと羽織れる1枚があると快適';
+  } else if (felt < 23) {
+    outerwearNeed = windSpeed >= 5 ? '推奨' : '不要';
+    if (style === 'work' && regionalZone === 'okinawa') {
+      keyItem = gender === 'male' ? '長袖/半袖かりゆしウェア' : 'かりゆしブラウス＋羽織';
+    } else if (style === 'work' && regionalZone === 'philippines') {
+      keyItem = gender === 'male' ? 'バロン・タガログ＋スラックス' : '薄手ブラウス＋カーディガン';
+    } else if (style === 'work' && regionalZone === 'indonesia') {
+      keyItem = gender === 'male' ? '長袖バティックシャツ' : 'バティックブラウス＋羽織';
+    } else if (style === 'work' && regionalZone === 'malaysia') {
+      keyItem = gender === 'male' ? '長袖シャツ / バティック＋羽織' : 'きれいめブラウス＋冷房用カーデ';
+    } else {
+      keyItem =
+        style === 'work'
+          ? gender === 'male'
+            ? '長袖ドレスシャツ・スラックス'
+            : '長袖ブラウス・きれいめパンツ'
+          : gender === 'male'
+            ? '長袖Tシャツ・チェックシャツ'
+            : '長袖カットソー・薄手ブラウス';
+    }
+    clothingTip = windSpeed >= 5 ? '風があるため薄手の羽織を携帯' : '長袖1枚で過ごしやすい陽気';
+  } else if (felt < 27) {
+    outerwearNeed = '不要';
+    if (style === 'work' && regionalZone === 'okinawa') {
+      keyItem = gender === 'male' ? 'かりゆしウェア（開襟・半袖）' : 'かりゆしブラウス・ワンピ';
+    } else if (style === 'work' && regionalZone === 'philippines') {
+      keyItem = gender === 'male' ? '半袖ポロ・バロン / バロン' : 'フィリピニアナ風ブラウス';
+    } else if (style === 'work' && regionalZone === 'indonesia') {
+      keyItem = gender === 'male' ? '長袖・半袖バティックシャツ' : 'バティックブラウス・ワンピ';
+    } else if (style === 'work' && regionalZone === 'malaysia') {
+      keyItem = gender === 'male' ? 'バティックシャツ / クールビズ' : 'バティック風ブラウス＋羽織';
+    } else {
+      keyItem =
+        style === 'work'
+          ? gender === 'male'
+            ? 'クールビズ半袖シャツ'
+            : '半袖ブラウス＋冷房用カーデ'
+          : gender === 'male'
+            ? '半袖Tシャツ＋薄手シャツ'
+            : '半袖トップス・ワンピース';
+    }
+    clothingTip =
+      regionalZone === 'philippines' ||
+      regionalZone === 'indonesia' ||
+      regionalZone === 'malaysia' ||
+      regionalZone === 'hongkong'
+        ? '屋外は快適・室内強冷房用に薄手羽織を'
+        : '通気性のよい軽やかな服装でOK';
+  } else {
+    outerwearNeed = '不要';
+    if (style === 'work' && regionalZone === 'okinawa') {
+      keyItem = gender === 'male' ? 'かりゆしウェア（通気素材）' : 'かりゆしブラウス・涼感ワンピ';
+    } else if (style === 'work' && regionalZone === 'philippines') {
+      keyItem = gender === 'male' ? '薄手バロン・ポロバロン' : '涼感ブラウス＋冷房用カーデ';
+    } else if (style === 'work' && regionalZone === 'indonesia') {
+      keyItem = gender === 'male' ? '涼感バティックシャツ' : 'バティック半袖ブラウス';
+    } else if (style === 'work' && regionalZone === 'malaysia') {
+      keyItem = gender === 'male' ? '薄手長袖バティック / 半袖シャツ' : '涼感ブラウス＋強冷房用羽織';
+    } else {
+      keyItem =
+        style === 'work'
+          ? gender === 'male'
+            ? '涼感半袖シャツ・スラックス'
+            : '涼感ブラウス・フレアスカート'
+          : gender === 'male'
+            ? '風通しのよい半袖・リネン'
+            : '涼感半袖・ワイドパンツ';
+    }
+    clothingTip =
+      regionalZone === 'malaysia' || regionalZone === 'philippines' || regionalZone === 'indonesia'
+        ? '暑さ対策＋室内の強冷房に羽織を携帯'
+        : '暑さ対策と水分補給を意識して';
+  }
+
+  if (precipitationProbability >= 50) {
+    clothingTip = `降水確率${precipitationProbability}%。濡れても乾きやすい素材を`;
+  }
+
+  return {
+    period: periodDef.period,
+    timeRange: periodDef.timeRange,
+    temp,
+    apparentTemp,
+    precipitationProbability,
+    windSpeed,
+    weatherCode,
+    outerwearNeed,
+    keyItem,
+    clothingTip,
+  };
+}
+
+export function buildOutfitRecommendation(
+  day: DailyWeatherSummary,
+  style: OutfitStyleMode,
+  sensitivity: TempSensitivity = 'normal',
+  gender: OutfitGender = 'male',
+  location?: WeatherLocation
+): OutfitRecommendation {
+  const tempRangeDiff = Math.max(0, day.tempMax - day.tempMin);
+  const rainy = day.precipitationProbabilityMax >= 40 || isRainyOrSnowyCode(day.weatherCode);
+  const windy = day.windSpeedMax >= 5.5;
+  const sensitivityOffset = sensitivity === 'cold' ? -3 : sensitivity === 'warm' ? 3 : 0;
+
+  // Determine daytime and cold-period effective temperatures
+  const daytimeApparent = Math.round(day.apparentTempMax * 0.72 + day.apparentTempMin * 0.28);
+  const windAdjustedApparent = daytimeApparent - (windy ? 2 : 0) + sensitivityOffset;
+  const adjustedMinApparent = day.apparentTempMin + sensitivityOffset;
+  const clothingTier = getTierFromEffectiveTemp(windAdjustedApparent);
+
+  const sensitivityNote =
+    sensitivity === 'cold'
+      ? '（寒がり設定に合わせて少し暖かめの基準）'
+      : sensitivity === 'warm'
+        ? '（暑がり設定に合わせて少し軽めの基準）'
+        : '';
+
+  // Outerwear necessity considers BOTH minimum apparent temp & daytime apparent temp & temp swing
+  let outerwearLevel: OuterwearLevel = 'none';
+  let outerwearLabel = '';
+  let outerwearReason = '';
+
+  if (adjustedMinApparent < 8 || clothingTier <= 2) {
+    outerwearLevel = 'heavy';
+    outerwearLabel = 'しっかり防寒の上着が必須';
+    outerwearReason = `最低体感${day.apparentTempMin}℃${windy ? `・風速${day.windSpeedMax}m/s` : ''}で冷え込むため、冬物アウターが欠かせません。${sensitivityNote}`;
+  } else if (adjustedMinApparent < 14 || clothingTier === 3) {
+    outerwearLevel = 'medium';
+    outerwearLabel = 'ジャケットや上着が必要';
+    outerwearReason =
+      tempRangeDiff >= 8
+        ? `寒暖差が${tempRangeDiff}℃あり、朝晩は${day.tempMin}℃まで下がるため脱ぎ着しやすい上着が安心です。${sensitivityNote}`
+        : `最高体感${day.apparentTempMax}℃前後で肌寒さが残るため、羽織れるジャケットがちょうどよい陽気です。${sensitivityNote}`;
+  } else if (adjustedMinApparent < 19 || tempRangeDiff >= 8 || windy) {
+    outerwearLevel = 'light';
+    outerwearLabel = '軽い羽織ものがあると安心';
+    outerwearReason =
+      tempRangeDiff >= 8
+        ? `日中は過ごしやすいものの寒暖差が${tempRangeDiff}℃あるため、朝夕用に薄手のカーディガンやシャツが活躍します。${sensitivityNote}`
+        : `日中は上着いらずでも、${windy ? 'やや強い風や' : ''}朝晩の涼しさ対策に薄手の羽織が便利です。${sensitivityNote}`;
+  } else {
+    outerwearLevel = 'none';
+    outerwearLabel = '上着は基本的に不要';
+    outerwearReason = `朝晩も${day.tempMin}℃以上を保ち、冷房対策の薄手アイテム以外は身軽に過ごせます。${sensitivityNote}`;
+  }
+
+  const regionalZone = detectRegionalZone(location);
+
+  const workMaleByTier: Record<ClothingTier, OutfitRecommendation['items'] & {headline: string; summary: string}> = {
+    1: {
+      headline: '防寒コートと厚手ニットで冬の通勤防寒',
+      summary: `最高${day.tempMax}℃・最低${day.tempMin}℃の厳しい寒さ。保温インナーとスーツの上から羽織れる冬コートで冷気を防ぎましょう。`,
+      outerwear: 'ウールロングコート / 防風ビジネスダウン',
+      top: '長袖シャツ＋厚手タートル・Vネックニット',
+      bottom: 'ウールスラックス（保温インナー推奨）',
+      shoes: rainy ? '防水レザーブーツ・撥水革靴' : 'レザービジネスシューズ',
+      extra: 'マフラー・手袋・保湿リップ',
+    },
+    2: {
+      headline: 'ビジネスコート＋重ね着で温度調節',
+      summary: `体感${day.apparentTempMin}〜${day.apparentTempMax}℃の肌寒い一日。移動中と暖房の効いた室内の温度差に重ね着で対応しましょう。`,
+      outerwear: 'チェスターコート / キルティングジャケット',
+      top: '長袖ドレスシャツ＋薄手ウールベスト/ニット',
+      bottom: 'ウール混スラックス',
+      shoes: rainy ? '撥水革靴・ローファー' : '革靴・ビジネスシューズ',
+      extra: windy ? '防風マフラー・折りたたみ傘' : '薄手ネクタイ/ポケットチーフ',
+    },
+    3: {
+      headline: 'ジャケット・ステンカラーが主役の装い',
+      summary: `日中は穏やかでも朝晩は冷えます。きれいめなジャケットや軽めコートを軸に清潔感のある仕事スタイルを。`,
+      outerwear: 'ステンカラーコート / テーラードジャケット',
+      top: 'オックスフォード・ブロード長袖シャツ',
+      bottom: 'センタープレススラックス・チノスラックス',
+      shoes: rainy ? '晴雨兼用ビジネスシューズ' : 'ローファー・革靴',
+      extra: tempRangeDiff >= 8 ? '温度調節用カーディガン' : 'ハンカチ・ベルト',
+    },
+    4: {
+      headline: '長袖シャツ＋軽めジャケットの快適スタイル',
+      summary: `最高${day.tempMax}℃で過ごしやすい陽気。日中はジャケットを脱いで長袖シャツ1枚でも快適に働けます。`,
+      outerwear: '軽量ジャケット / 薄手カーディガン',
+      top: '長袖ドレスシャツ（ノーネクタイ可）',
+      bottom: '通気性スラックス・きれいめチノ',
+      shoes: rainy ? '撥水ローファー' : '革靴・ローファー',
+      extra: day.uvIndexMax >= 5 ? 'UVカット眼鏡' : 'ハンカチ',
+    },
+    5: {
+      headline: '涼感シャツが主役の爽やかビジネス',
+      summary: `体感${day.apparentTempMax}℃と暖かめ。屋外は半袖で快適ですが、会議室や電車の冷房対策に薄手の羽織があると安心です。`,
+      outerwear: '持ち歩き用の薄手ジャケット・カーディガン',
+      top: '半袖ビジネスシャツ・きれいめポロシャツ',
+      bottom: 'クールビズ用薄手スラックス',
+      shoes: '通気性のよい革靴・ローファー',
+      extra: day.uvIndexMax >= 6 ? '晴雨兼用傘・飲み物' : '汗拭きシート',
+    },
+    6: {
+      headline: '吸汗速乾の半袖で暑さ対策を最優先',
+      summary: `最高${day.tempMax}℃（体感${day.apparentTempMax}℃）の暑さ。速乾素材の半袖シャツで蒸れを防ぎ、水分補給をこまめに。`,
+      outerwear: '基本不要（強冷房用に薄手シャツ/羽織1枚）',
+      top: '接触冷感半袖シャツ・通気性ポロシャツ',
+      bottom: '軽量サマースラックス',
+      shoes: '通気性の高いビジネスシューズ',
+      extra: '晴雨兼用傘・ハンカチ・水分補給',
+    },
+  };
+
+  const workFemaleByTier: Record<ClothingTier, OutfitRecommendation['items'] & {headline: string; summary: string}> = {
+    1: {
+      headline: 'ロングコートと厚手ニットで冬のきれいめ防寒',
+      summary: `最高${day.tempMax}℃・最低${day.tempMin}℃の厳しい寒さ。首元まで暖かいニットとコート、足元の防寒で冷え対策を。`,
+      outerwear: 'ウールロングコート / きれいめダウンコート',
+      top: '厚手タートルニット・ブラウス＋保温インナー',
+      bottom: '裏起毛ワイドパンツ / 厚手タイツ＋ミモレ丈スカート',
+      shoes: rainy ? '防水ショートブーツ・撥水パンプス' : 'ショートブーツ・革パンプス',
+      extra: '大判ストール・手袋・保湿リップ',
+    },
+    2: {
+      headline: 'きれいめコート＋ブラウス＆ニットの重ね着',
+      summary: `体感${day.apparentTempMin}〜${day.apparentTempMax}℃の肌寒い一日。室内暖房に合わせて脱ぎ着しやすいカーディガン重ね着が便利です。`,
+      outerwear: 'チェスターコート / トレンチ（ライナー付）',
+      top: '長袖ブラウス＋薄手ハイゲージニット',
+      bottom: 'ウール混パンツ / タイツ＋きれいめスカート',
+      shoes: rainy ? '撥水ローファー・レインパンプス' : 'パンプス・ローファー',
+      extra: windy ? '防風ストール・折りたたみ傘' : '薄手ストール',
+    },
+    3: {
+      headline: 'トレンチやノーカラージャケットが映える装い',
+      summary: `日中は穏やかでも朝晩はひんやり。軽やかなトレンチやジャケットで上品なオフィススタイルがまとまります。`,
+      outerwear: 'トレンチコート / ノーカラージャケット',
+      top: 'とろみブラウス・きれいめ長袖カットソー',
+      bottom: 'センタープレスパンツ / プリーツ・タイトスカート',
+      shoes: rainy ? '晴雨兼用パンプス' : 'パンプス・フラットローファー',
+      extra: tempRangeDiff >= 8 ? '温度調節用カーディガン' : 'スカーフ・ハンカチ',
+    },
+    4: {
+      headline: '長袖ブラウスと薄手カーデの軽やかな装い',
+      summary: `最高${day.tempMax}℃で快適。日中はブラウス1枚でも過ごしやすい爽やかな陽気です。`,
+      outerwear: '薄手カーディガン / ノーカラージャケット',
+      top: '長袖ブラウス・7分袖きれいめシャツ',
+      bottom: 'テーパードパンツ / フレアスカート',
+      shoes: rainy ? '撥水フラットシューズ' : 'パンプス・ローファー',
+      extra: day.uvIndexMax >= 5 ? '日焼け止め・UVカット眼鏡' : '軽量の羽織り',
+    },
+    5: {
+      headline: '通気性のよいブラウスで爽やかオフィスコーデ',
+      summary: `体感${day.apparentTempMax}℃と暖かめ。オフィスの冷房や夕方の涼しさに備えて薄手のカーディガンをバッグに。`,
+      outerwear: '持ち歩き用の薄手カーディガン',
+      top: '半袖ブラウス・シフォン・リネン混シャツ',
+      bottom: '薄手スラックス / 通気性ロングスカート',
+      shoes: '通気性のよいパンプス・ローファー',
+      extra: day.uvIndexMax >= 6 ? '晴雨兼用日傘・飲み物' : '汗拭きシート・日焼け止め',
+    },
+    6: {
+      headline: '涼感素材のブラウス・ワンピで暑さ対策',
+      summary: `最高${day.tempMax}℃（体感${day.apparentTempMax}℃）の暑さ。肌離れのよい涼感素材を選び、冷房対策の羽織りも携行を。`,
+      outerwear: '基本不要（冷房対策に薄手UVカーディガン）',
+      top: '接触冷感半袖ブラウス / きれいめサマーワンピース',
+      bottom: '軽量ワイドパンツ / 涼しいフレアスカート',
+      shoes: '通気性の高いパンプス・きれいめサンダル',
+      extra: '晴雨兼用日傘・日焼け止め・水分補給',
+    },
+  };
+
+  const casualMaleByTier: Record<ClothingTier, OutfitRecommendation['items'] & {headline: string; summary: string}> = {
+    1: {
+      headline: 'ダウンジャケットで暖かさ最優先の冬コーデ',
+      summary: `最高${day.tempMax}℃・最低${day.tempMin}℃の真冬の寒さ。防風ダウンの中にしっかり着込んでお出かけを。`,
+      outerwear: 'ダウンジャケット / 防風ボアブルゾン',
+      top: '裏起毛スウェット・厚手ニット＋保温インナー',
+      bottom: '暖パン・厚手デニム',
+      shoes: rainy ? '防水スニーカー・アウトドアブーツ' : 'レザースニーカー・ブーツ',
+      extra: 'ニット帽・マフラー・カイロ',
+    },
+    2: {
+      headline: 'マウンテンパーカーやブルゾンが活躍する日',
+      summary: `体感${day.apparentTempMin}〜${day.apparentTempMax}℃。動くと少し温まりますが、風を通さないアウターがあると安心です。`,
+      outerwear: 'マウンテンパーカー / 中綿ブルゾン',
+      top: 'クルーネックニット・スウェット',
+      bottom: 'デニム・チノパン・カーゴパンツ',
+      shoes: rainy ? '撥水スニーカー' : 'スニーカー・カジュアルブーツ',
+      extra: windy ? 'ネックウォーマー' : '折りたたみエコバッグ',
+    },
+    3: {
+      headline: 'ライトアウターを羽織る快適カジュアル',
+      summary: `最高${day.tempMax}℃・寒暖差${tempRangeDiff}℃。日中のお出かけは軽やかに、朝晩はサッと羽織れるスタイルが最適です。`,
+      outerwear: 'デニムジャケット / コーチジャケット',
+      top: '長袖Tシャツ＋カーディガンやフランネルシャツ',
+      bottom: 'ワイドデニム・チノパン',
+      shoes: rainy ? '防水スニーカー' : 'ローカットスニーカー',
+      extra: '上着を入れられるトートバッグ',
+    },
+    4: {
+      headline: 'ロンTやシャツ1枚で気持ちよく過ごせる日',
+      summary: `日中の体感は${day.apparentTempMax}℃前後。散歩や外出にもぴったりな、動きやすい長袖スタイルがおすすめです。`,
+      outerwear: '薄手パーカー / 羽織りシャツ',
+      top: '長袖カットソー・オックスフォードシャツ',
+      bottom: 'チノパン・リラックスパンツ',
+      shoes: '履き慣れたスニーカー',
+      extra: day.uvIndexMax >= 5 ? 'キャップ・サングラス' : '薄手バッグ',
+    },
+    5: {
+      headline: '半袖Tシャツ＋薄手シャツで体温調整',
+      summary: `昼間は半袖で快適な暖かさ。夕方以降や冷房の効いた店内向けに薄いシャツを羽織れるようにすると重宝します。`,
+      outerwear: '肩掛けできる薄手リネンシャツ',
+      top: '半袖Tシャツ・ポロシャツ',
+      bottom: '軽めデニム・イージーパンツ',
+      shoes: 'スニーカー・スポーツサンダル',
+      extra: 'キャップ・こまめな水分補給',
+    },
+    6: {
+      headline: '風通しのよい半袖・夏素材で身軽に',
+      summary: `最高${day.tempMax}℃の暑さ。綿やリネンなど風を通す素材を選び、直射日光対策も忘れずに。`,
+      outerwear: '不要（日差しが強い日はUV羽織が便利）',
+      top: '綿100%半袖Tシャツ・オープンカラーシャツ',
+      bottom: 'ショートパンツ・薄手イージーパンツ',
+      shoes: '通気性スニーカー・サンダル',
+      extra: 'キャップ・日焼け止め・マイボトル',
+    },
+  };
+
+  const casualFemaleByTier: Record<ClothingTier, OutfitRecommendation['items'] & {headline: string; summary: string}> = {
+    1: {
+      headline: 'ダウンやロングボアコートで暖かさ最優先',
+      summary: `最高${day.tempMax}℃・最低${day.tempMin}℃の真冬の寒さ。防風アウターと首元・足元の保温でしっかり暖かく。`,
+      outerwear: 'ダウンコート / 防風ボアジャケット',
+      top: '厚手ニット・フリース＋保温インナー',
+      bottom: '裏起毛パンツ / 暖かタイツ＋ロングスカート',
+      shoes: rainy ? '防水ブーツ・撥水スニーカー' : 'ムートンブーツ・厚底スニーカー',
+      extra: 'マフラー・手袋・カイロ',
+    },
+    2: {
+      headline: 'キルティングやブルゾンが活躍する冬カジュアル',
+      summary: `体感${day.apparentTempMin}〜${day.apparentTempMax}℃。軽くて暖かいブルゾンにニットやスウェットを合わせるのが快適です。`,
+      outerwear: 'キルティングジャケット / マウンテンパーカー',
+      top: 'ケーブルニット・裏毛スウェット',
+      bottom: 'ワイドデニム / ニット・ロングスカート',
+      shoes: rainy ? '撥水スニーカー' : 'スニーカー・ショートブーツ',
+      extra: windy ? '大判ストール' : 'トートバッグ',
+    },
+    3: {
+      headline: 'ライトアウターやジレで楽しむ春・秋カジュアル',
+      summary: `最高${day.tempMax}℃・寒暖差${tempRangeDiff}℃。朝晩は羽織り、日中は軽やかに過ごせるレイヤードが最適です。`,
+      outerwear: 'デニムジャケット / 軽めブルゾン',
+      top: 'ロンT・薄手ニット＋カーディガン',
+      bottom: 'デニム・フレアスカート・ワイドパンツ',
+      shoes: rainy ? '防水キャンバススニーカー' : 'ローカットスニーカー・ローファー',
+      extra: '脱いだ上着を入れられるバッグ',
+    },
+    4: {
+      headline: 'ブラウスやロンT1枚で軽やかに過ごせる日',
+      summary: `日中の体感は${day.apparentTempMax}℃前後。街歩きやカフェにもぴったりな動きやすい長袖スタイルがおすすめです。`,
+      outerwear: '薄手カーディガン / ジップパーカー',
+      top: 'ボーダーロンT・コットンブラウス',
+      bottom: 'リラックスパンツ・ロングスカート',
+      shoes: '履き慣れたスニーカー・バレエシューズ',
+      extra: day.uvIndexMax >= 5 ? 'キャップ・日焼け止め' : '薄手ストール',
+    },
+    5: {
+      headline: '半袖トップス＋薄手カーデで快適に',
+      summary: `昼間は半袖で過ごせる暖かさ。店内の冷房や日差し対策に薄手のカーディガンやシャツがあると安心です。`,
+      outerwear: '肩掛けできる薄手カーディガン・シアーシャツ',
+      top: '半袖Tシャツ・ブラウス・ワンピース',
+      bottom: 'リネンパンツ・軽めデニム・スカート',
+      shoes: 'スニーカー・ストラップサンダル',
+      extra: '帽子・日焼け止め・飲み物',
+    },
+    6: {
+      headline: '風通しのよいワンピースや半袖で涼しく',
+      summary: `最高${day.tempMax}℃の暑さ。綿やリネンなど風を通す素材を選び、日差し・熱中症対策も意識しましょう。`,
+      outerwear: '不要（屋外ではUVカットパーカーが便利）',
+      top: 'リネン半袖ブラウス / 涼感ワンピース',
+      bottom: '薄手ワイドパンツ・ショートパンツ',
+      shoes: '通気性スニーカー・サンダル',
+      extra: '日傘・帽子・日焼け止め・マイボトル',
+    },
+  };
+
+  const chosenTable =
+    style === 'work'
+      ? gender === 'male'
+        ? workMaleByTier
+        : workFemaleByTier
+      : gender === 'male'
+        ? casualMaleByTier
+        : casualFemaleByTier;
+
+  const baseChosen = chosenTable[clothingTier];
+  const items: OutfitRecommendation['items'] = {
+    outerwear: baseChosen.outerwear,
+    top: baseChosen.top,
+    bottom: baseChosen.bottom,
+    shoes: baseChosen.shoes,
+    extra: rainy ? `${baseChosen.extra}・傘` : baseChosen.extra,
+  };
+  let headline = baseChosen.headline;
+  let summary = baseChosen.summary;
+  let localStyleNote: OutfitRecommendation['localStyleNote'];
+
+  // Apply regional local business/formal attire norms when style === 'work'
+  if (style === 'work') {
+    if (regionalZone === 'okinawa' && clothingTier >= 4) {
+      outerwearLevel = 'none';
+      outerwearLabel = 'ジャケット不要（かりゆし正装OK）';
+      outerwearReason = `沖縄では暖かい時期、ジャケット・ネクタイなしの「かりゆしウェア」が公式のビジネス正装として定着しています。${sensitivityNote}`;
+      headline =
+        gender === 'male'
+          ? 'かりゆしウェアで爽やかな沖縄ビジネス正装'
+          : 'かりゆしブラウス・ワンピで涼やかな仕事スタイル';
+      summary = `最高${day.tempMax}℃の沖縄では、伝統柄や涼感素材のかりゆしウェアがスーツと同等の正装として活躍します。`;
+      items.outerwear = '基本不要（冷房対策の薄手カーディガン任意）';
+      items.top =
+        gender === 'male'
+          ? 'かりゆしウェア（開襟・ボタンダウン）'
+          : 'かりゆしブラウス・かりゆしワンピース';
+      items.bottom =
+        gender === 'male' ? 'スラックス（裾出し着用可）' : 'きれいめパンツ・スカート';
+      localStyleNote = {
+        title: '現地の仕事服：沖縄の「かりゆしウェア」',
+        detail:
+          '自治体や企業・冠婚葬祭でも認められた沖縄の正装です。通気性が高く、ジャケットなしで快適にビジネス対応できます。',
+      };
+    } else if (regionalZone === 'philippines' && clothingTier >= 4) {
+      outerwearLevel = 'none';
+      outerwearLabel = 'バロン等の軽い正装＋室内冷房用羽織';
+      outerwearReason = `セブなどフィリピンでは暑い気候に合わせ、軽い天然繊維のシャツ「バロン・タガログ」等が正装です。一方、オフィス内の冷房は非常に強いため羽織の携帯が安心です。${sensitivityNote}`;
+      headline =
+        gender === 'male'
+          ? 'バロン・タガログ / ポロ・バロンで現地の正装'
+          : 'フィリピニアナ風ブラウス＋冷房対策の羽織';
+      summary = `最高${day.tempMax}℃の現地気候に最適。スーツの代わりに薄手の正装シャツを着て、強い室内冷房にはカーディガン等で備えましょう。`;
+      items.outerwear = '屋外不要（室内強冷房用に薄手カーデ・ジャケット携帯）';
+      items.top =
+        gender === 'male'
+          ? 'バロン・タガログ（長袖正装）または半袖ポロ・バロン'
+          : 'フィリピニアナ風ブラウス / きれいめ半袖ブラウス';
+      items.bottom =
+        gender === 'male' ? '黒または濃色のスラックス' : 'きれいめスラックス・ミディ丈スカート';
+      localStyleNote = {
+        title: '現地の仕事服：フィリピンの「バロン・タガログ / ポロ・バロン」',
+        detail:
+          'パイナップル繊維など通気性の高い軽い刺繍シャツが公式の正装です。日常ビジネスは半袖のポロ・バロン、式典や重要会議は長袖バロンが定番です。',
+      };
+    } else if (regionalZone === 'indonesia' && clothingTier >= 4) {
+      outerwearLevel = 'none';
+      outerwearLabel = 'ジャケット不要（バティック正装）＋冷房用羽織';
+      outerwearReason = `インドネシアでは「バティック」がスーツと同格の正装です。日中はジャケット不要で過ごせますが、室内の強冷房用に薄手の羽織があると快適です。${sensitivityNote}`;
+      headline =
+        gender === 'male'
+          ? '伝統柄の長袖バティックシャツで現地ビジネス正装'
+          : 'バティックブラウス・ワンピースで品のある仕事服';
+      summary = `最高${day.tempMax}℃のジャカルタでは、通気性のよいバティックがビジネス・公的会議の正式スタイルとして定着しています。`;
+      items.outerwear = '基本不要（オフィス冷房対策の薄手ジャケット/カーデ）';
+      items.top =
+        gender === 'male'
+          ? '長袖バティックシャツ（日常業務は半袖も可）'
+          : 'バティック柄きれいめブラウス・ワンピース';
+      items.bottom =
+        gender === 'male' ? 'ダークスラックス' : 'スラックス・ロングスカート';
+      localStyleNote = {
+        title: '現地の仕事服：インドネシアの「バティック」',
+        detail:
+          'ジャカルタのオフィスや式典では、ろうけつ染め柄の長袖バティックシャツ／ブラウスがスーツ・ネクタイ同等の公式正装として着用されます。',
+      };
+    } else if (regionalZone === 'malaysia' && clothingTier >= 4) {
+      items.outerwear = '屋外不要（オフィス・商業施設の強冷房用にジャケット/カーデ必須）';
+      localStyleNote = {
+        title: '現地の仕事服：マレーシアの「バティック」と強冷房対策',
+        detail:
+          'クアラルンプールではスーツのほか、木曜や公式場面でマレーシア・バティック（長袖シャツやバジュ・クルン風ブラウス）も正装として親しまれています。室内冷房が非常に強いため、羽織物の携帯が必須です。',
+      };
+    } else if (regionalZone === 'vietnam' && clothingTier >= 4) {
+      localStyleNote = {
+        title: '現地の仕事服：クールビズ＋スコール対策',
+        detail:
+          'ダナンなどベトナムの日常ビジネスはノージャケットの涼感シャツが主流です。式典では女性の正装「アオザイ」も選ばれます。急な雨に備え晴雨兼用靴が便利です。',
+      };
+    } else if (regionalZone === 'hongkong' && clothingTier >= 5) {
+      localStyleNote = {
+        title: '現地の仕事服：屋外の蒸し暑さと室内の強冷房',
+        detail:
+          '香港のオフィスや商業施設は冷房が非常に強いため、外では涼しい半袖でも必ずバッグに入る薄手ジャケットやカーディガンを持参するのが現地の定番です。',
+      };
+    } else if (regionalZone === 'cold_region' && clothingTier <= 2) {
+      items.shoes =
+        gender === 'male'
+          ? '防滑ソール防水ビジネスシューズ・ブーツ'
+          : '防滑ソール防水ショートブーツ';
+      localStyleNote = {
+        title: '寒冷地の仕事服：足元の防滑・防風対策',
+        detail:
+          '氷点下や積雪の朝晩に備え、滑りにくい防滑ソールの靴と風を通さない防寒アウター、手袋・マフラーの併用をおすすめします。',
+      };
+    }
+  }
+
+  const timeSlots = PERIOD_DEFS.map((def) =>
+    buildTimeSlotAdvice(def, day, style, sensitivityOffset, gender, regionalZone)
+  );
+
+  return {
+    outerwearLevel,
+    outerwearLabel,
+    outerwearReason,
+    headline,
+    summary,
+    tempRangeDiff,
+    clothingTier,
+    localStyleNote,
+    items,
+    timeSlots,
+  };
+}
+
+function formatHHMM(iso: string): string {
+  if (!iso || iso.length < 16) return '--:--';
+  return iso.slice(11, 16);
+}
+
+function calcDaylightText(sunrise: string, sunset: string): string {
+  if (!sunrise || !sunset) return '—';
+  const sDate = new Date(sunrise);
+  const eDate = new Date(sunset);
+  if (Number.isNaN(sDate.getTime()) || Number.isNaN(eDate.getTime())) return '—';
+  const diffMins = Math.max(0, Math.round((eDate.getTime() - sDate.getTime()) / 60000));
+  const h = Math.floor(diffMins / 60);
+  const m = diffMins % 60;
+  return `${h}時間${m}分`;
+}
+
+export function computeLifeIndices(day: DailyWeatherSummary): LifeIndices {
+  // Umbrella index
+  const daytimeHours = day.hourly.filter((h) => h.hour >= 6 && h.hour <= 23);
+  const relevantHours = daytimeHours.length > 0 ? daytimeHours : day.hourly;
+  const maxProb =
+    relevantHours.length > 0
+      ? Math.max(...relevantHours.map((h) => h.precipitationProbability))
+      : day.precipitationProbabilityMax;
+
+  const rainyHours = relevantHours.filter(
+    (h) => h.precipitationProbability >= 45 || isRainyOrSnowyCode(h.weatherCode)
+  );
+  const peakHour =
+    relevantHours.length > 0
+      ? relevantHours.reduce((best, cur) =>
+          cur.precipitationProbability > best.precipitationProbability ? cur : best
+        )
+      : null;
+
+  let umbrella: LifeIndices['umbrella'];
+  if (maxProb >= 60 || rainyHours.length >= 4) {
+    umbrella = {
+      needLevel: 'high',
+      title: '傘が必須',
+      label: '長傘が安心',
+      detail: peakHour
+        ? `${peakHour.hour}時台を中心に降水確率${maxProb}%。外出時はしっかりした傘をお持ちください。`
+        : `降水確率${maxProb}%のため雨具が必要です。`,
+      maxProb,
+    };
+  } else if (maxProb >= 35 || rainyHours.length >= 1) {
+    umbrella = {
+      needLevel: 'medium',
+      title: '折りたたみ傘を携帯',
+      label: '折りたたみ傘推奨',
+      detail: peakHour
+        ? `${peakHour.hour}時ごろに降水確率${maxProb}%。バッグに折りたたみ傘があると安心です。`
+        : `にわか雨の可能性があるため折りたたみ傘が安心です。`,
+      maxProb,
+    };
+  } else if (maxProb >= 20) {
+    umbrella = {
+      needLevel: 'low',
+      title: '念のため注意',
+      label: 'ほぼ不要',
+      detail: `最大降水確率${maxProb}%。大きな崩れはなさそうですが、空模様の変化にご注意ください。`,
+      maxProb,
+    };
+  } else {
+    umbrella = {
+      needLevel: 'none',
+      title: '傘は不要',
+      label: '傘いらず',
+      detail: `一日を通して降水確率${maxProb}%以下。傘を持たずに身軽に出かけられます。`,
+      maxProb,
+    };
+  }
+
+  // Laundry index (focus on 09:00 - 16:00)
+  const dryHours = day.hourly.filter((h) => h.hour >= 9 && h.hour <= 16);
+  const sampleHours = dryHours.length > 0 ? dryHours : day.hourly;
+  const avgHumidity = sampleHours.length > 0 ? avg(sampleHours.map((h) => h.humidity)) : 60;
+  const maxDryRainProb =
+    sampleHours.length > 0
+      ? Math.max(...sampleHours.map((h) => h.precipitationProbability))
+      : day.precipitationProbabilityMax;
+  const hasDryRainCode = sampleHours.some((h) => isRainyOrSnowyCode(h.weatherCode));
+  const avgTemp = sampleHours.length > 0 ? avg(sampleHours.map((h) => h.temperature)) : day.tempMax;
+  const avgWind = sampleHours.length > 0 ? avg(sampleHours.map((h) => h.windSpeed)) : day.windSpeedMax;
+
+  let score = 78;
+  // Weather penalty or bonus
+  const sunnyCount = sampleHours.filter((h) => h.weatherCode <= 1).length;
+  const partlyCount = sampleHours.filter((h) => h.weatherCode === 2).length;
+  if (hasDryRainCode || maxDryRainProb >= 55) {
+    score -= 55;
+  } else if (maxDryRainProb >= 30) {
+    score -= 28;
+  } else if (sunnyCount >= Math.ceil(sampleHours.length * 0.5)) {
+    score += 18;
+  } else if (partlyCount >= Math.ceil(sampleHours.length * 0.4)) {
+    score += 6;
+  } else {
+    score -= 8;
+  }
+
+  // Humidity & temp adjustment
+  if (avgHumidity >= 75) score -= 16;
+  else if (avgHumidity <= 50) score += 10;
+
+  if (avgTemp >= 22) score += 6;
+  else if (avgTemp < 8) score -= 10;
+
+  // Wind helps unless too strong
+  if (avgWind >= 2 && avgWind <= 6) score += 6;
+  else if (avgWind > 8.5) score -= 12;
+
+  score = Math.max(5, Math.min(100, Math.round(score)));
+
+  let laundryLabel = '部屋干し推奨';
+  let laundryDetail = '';
+  let bestWindow = '室内干し・乾燥機';
+
+  if (score >= 80) {
+    laundryLabel = 'よく乾く';
+    bestWindow = '9時〜15時が絶好';
+    laundryDetail =
+      avgWind > 6
+        ? '日差しでよく乾きますが風が強め。ハンガーはしっかり固定を。'
+        : '太陽とほどよい風でシーツや厚手の衣類もすっきり乾きます。';
+  } else if (score >= 60) {
+    laundryLabel = '外干しOK';
+    bestWindow = '10時〜15時';
+    laundryDetail = '日中のうちに十分乾きやすい天気です。厚手ものは風通しのよい場所へ。';
+  } else if (score >= 40) {
+    laundryLabel = '乾きにくい';
+    bestWindow = '短時間・半日干し';
+    laundryDetail = '雲が広がりやすいため、乾き残りに注意。仕上げは室内干しが安心です。';
+  } else {
+    laundryLabel = '部屋干し必須';
+    bestWindow = '終日・室内干し';
+    laundryDetail = '雨や高い湿度が予想されます。無理せず室内干しや乾燥機能を活用しましょう。';
+  }
+
+  return {
+    umbrella,
+    laundry: {
+      score,
+      label: laundryLabel,
+      detail: laundryDetail,
+      bestWindow,
+    },
+    sun: {
+      sunriseTime: formatHHMM(day.sunrise),
+      sunsetTime: formatHHMM(day.sunset),
+      daylightText: calcDaylightText(day.sunrise, day.sunset),
+    },
+  };
+}
+
+function describeTempDeltaPhrase(feltDiff: number): string {
+  if (feltDiff <= -5) return 'ぐっと寒い';
+  if (feltDiff <= -2) return '少し寒い';
+  if (feltDiff >= 5) return 'ぐっと暖かい';
+  if (feltDiff >= 2) return '少し暖かい';
+  return '同じくらい';
+}
+
+function formatSignedDeg(diff: number): string {
+  if (diff > 0) return `+${diff}℃`;
+  if (diff < 0) return `${diff}℃`;
+  return '±0℃';
+}
+
+export function buildDayComparison(
+  targetDay: DailyWeatherSummary,
+  selectedDayIndex: number,
+  allDays: DailyWeatherSummary[],
+  yesterday?: DailyWeatherSummary
+): DayComparison | null {
+  const referenceDay =
+    selectedDayIndex === 0 ? yesterday : allDays[selectedDayIndex - 1];
+  if (!referenceDay) return null;
+
+  const referenceLabel =
+    selectedDayIndex === 0
+      ? '昨日'
+      : selectedDayIndex === 1
+        ? '今日（前日）'
+        : '前日';
+
+  const maxTempDiff = targetDay.tempMax - referenceDay.tempMax;
+  const minTempDiff = targetDay.tempMin - referenceDay.tempMin;
+  const apparentMaxDiff = targetDay.apparentTempMax - referenceDay.apparentTempMax;
+  const apparentMinDiff = targetDay.apparentTempMin - referenceDay.apparentTempMin;
+  const feltDiff = Math.round(apparentMaxDiff * 0.65 + apparentMinDiff * 0.35);
+
+  const phrase = describeTempDeltaPhrase(feltDiff);
+  const verdictLabel = `${referenceLabel}より${phrase}`;
+
+  let adviceText = '';
+  if (feltDiff <= -5) {
+    adviceText = `${referenceLabel}より体感で${Math.abs(feltDiff)}℃ほど冷え込みます。${referenceLabel}の服装にもう1枚しっかり防寒を足すのが安心です。`;
+  } else if (feltDiff <= -2) {
+    adviceText = `${referenceLabel}より少しひんやりした体感です。${referenceLabel}の装いに羽織ものやインナーをプラスすると快適に過ごせます。`;
+  } else if (feltDiff >= 5) {
+    adviceText = `${referenceLabel}より体感で${feltDiff}℃ほど暖かくなります。厚着しすぎないよう調節しやすい重ね着がおすすめです。`;
+  } else if (feltDiff >= 2) {
+    adviceText = `${referenceLabel}より穏やかで少し暖かい陽気です。日中は少し軽めの服装でも心地よく過ごせます。`;
+  } else if (minTempDiff <= -3) {
+    adviceText = `日中は${referenceLabel}と同じくらいですが、朝晩は${Math.abs(minTempDiff)}℃ほど冷え込むため早朝・夜の防寒に注意してください。`;
+  } else {
+    adviceText = `気温・体感ともに${referenceLabel}と同じくらいのペースです。${referenceLabel}の服装を目安に選んで問題ありません。`;
+  }
+
+  let yesterdayDiffSummary: string | undefined;
+  if (selectedDayIndex >= 1 && yesterday) {
+    const yMaxDiff = targetDay.tempMax - yesterday.tempMax;
+    const yAppDiff = Math.round(
+      (targetDay.apparentTempMax - yesterday.apparentTempMax) * 0.65 +
+        (targetDay.apparentTempMin - yesterday.apparentTempMin) * 0.35
+    );
+    const yPhrase = describeTempDeltaPhrase(yAppDiff);
+    yesterdayDiffSummary = `昨日と比べると 最高${formatSignedDeg(yMaxDiff)}（${yPhrase}）`;
+  }
+
+  return {
+    referenceLabel,
+    maxTempDiff,
+    minTempDiff,
+    apparentMaxDiff,
+    apparentMinDiff,
+    verdictLabel,
+    adviceText,
+    yesterdayDiffSummary,
+  };
+}
+

@@ -24,12 +24,11 @@ class LocationHelper(private val context: Context) {
             val location = getCurrentOrLastLocation()
                 ?: error("現在地を取得できませんでした。位置情報サービスを確認してください。")
 
-            val resolvedNames = reverseGeocode(location.latitude, location.longitude)
+            val (name, region) = reverseGeocode(location.latitude, location.longitude)
             CityLocation(
-                id = "current_location",
-                name = resolvedNames.first,
-                admin1 = resolvedNames.second,
-                country = resolvedNames.third,
+                id = "geo-${String.format(Locale.US, "%.2f", location.latitude)}-${String.format(Locale.US, "%.2f", location.longitude)}",
+                name = name,
+                region = region,
                 latitude = location.latitude,
                 longitude = location.longitude,
                 isCurrentLocation = true
@@ -56,9 +55,9 @@ class LocationHelper(private val context: Context) {
     }
 
     @Suppress("DEPRECATION")
-    private suspend fun reverseGeocode(lat: Double, lon: Double): Triple<String, String?, String?> {
+    private suspend fun reverseGeocode(lat: Double, lon: Double): Pair<String, String?> {
         if (!Geocoder.isPresent()) {
-            return Triple("現在地", null, null)
+            return "現在地" to null
         }
         val geocoder = Geocoder(context, Locale.JAPAN)
         val addresses = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -70,10 +69,12 @@ class LocationHelper(private val context: Context) {
         } else {
             runCatching { geocoder.getFromLocation(lat, lon, 1) }.getOrNull().orEmpty()
         }
-        val addr = addresses.firstOrNull() ?: return Triple("現在地", null, null)
+        val addr = addresses.firstOrNull() ?: return "現在地" to null
         val city = addr.locality ?: addr.subAdminArea ?: addr.adminArea ?: "現在地"
-        val admin = addr.adminArea?.takeIf { it != city }
-        val country = addr.countryName
-        return Triple(city, admin, country)
+        val region = listOfNotNull(
+            addr.adminArea?.takeIf { it != city && it.isNotBlank() },
+            addr.countryName?.takeIf { it.isNotBlank() && it != "日本" }
+        ).joinToString(" · ").ifBlank { null }
+        return city to region
     }
 }

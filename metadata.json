@@ -1,6 +1,6 @@
 {
-  "name": "あした天気",
-  "description": "明日の天気・降水確率・気温に適した服装アドバイスが一目でわかる天気予報アプリ",
+  "name": "何着る天気",
+  "description": "天気・体感温度・前日比から今日と明日の最適な服装がわかる天気予報アプリ",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

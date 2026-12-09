@@ -60,23 +60,24 @@ class AshitaTenkiWidget : GlanceAppWidget() {
 
         val (bgColor, titleColor, subColor, pillBg) = when (snapshot?.weatherCategoryName) {
             WeatherCategory.RAIN.name,
-            WeatherCategory.THUNDERSTORM.name -> QuadColor(
-                Color(0xFFE7F2FC),
-                Color(0xFF0F294A),
-                Color(0xFF335C8C),
-                Color(0xFFD0E6FA)
+            WeatherCategory.HEAVY_RAIN.name,
+            WeatherCategory.THUNDER.name -> QuadColor(
+                Color(0xFFE0F2FE),
+                Color(0xFF0C4A6E),
+                Color(0xFF0369A1),
+                Color(0xFFFFFFFF)
             )
             WeatherCategory.CLOUDY.name,
             WeatherCategory.FOG.name -> QuadColor(
-                Color(0xFFF0F5FA),
-                Color(0xFF1E293B),
+                Color(0xFFF1F5F9),
+                Color(0xFF0F172A),
                 Color(0xFF475569),
-                Color(0xFFE1EAF4)
+                Color(0xFFFFFFFF)
             )
             else -> QuadColor(
-                Color(0xFFEAF5FF),
-                Color(0xFF0C356A),
-                Color(0xFF2B6CB0),
+                Color(0xFFE0F2FE),
+                Color(0xFF0F172A),
+                Color(0xFF0369A1),
                 Color(0xFFFFFFFF)
             )
         }
@@ -92,7 +93,7 @@ class AshitaTenkiWidget : GlanceAppWidget() {
         ) {
             if (snapshot == null) {
                 Text(
-                    text = "☀️ あした天気",
+                    text = "☀️ 何着る天気",
                     style = TextStyle(
                         color = ColorProvider(titleColor),
                         fontSize = 16.sp,
@@ -143,7 +144,7 @@ class AshitaTenkiWidget : GlanceAppWidget() {
                         Text(
                             text = "更新",
                             style = TextStyle(
-                                color = ColorProvider(Color(0xFF228BE6)),
+                                color = ColorProvider(Color(0xFF0284C7)),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -228,7 +229,7 @@ class AshitaTenkiWidget : GlanceAppWidget() {
                         .padding(horizontal = 10.dp, vertical = 6.dp)
                 ) {
                     Text(
-                        text = "🧥 ${snapshot.outerwearBadge}（${snapshot.styleLabel}）",
+                        text = "🧥 ${snapshot.outerwearLabel}（${snapshot.styleLabel}）",
                         style = TextStyle(
                             color = ColorProvider(titleColor),
                             fontSize = 12.sp,
@@ -249,13 +250,13 @@ class AshitaTenkiWidget : GlanceAppWidget() {
     )
 
     private fun weatherEmoji(categoryName: String): String = when (categoryName) {
-        WeatherCategory.SUNNY.name -> "☀️"
+        WeatherCategory.CLEAR.name -> "☀️"
         WeatherCategory.PARTLY_CLOUDY.name -> "⛅"
         WeatherCategory.CLOUDY.name -> "☁️"
         WeatherCategory.FOG.name -> "🌫️"
-        WeatherCategory.RAIN.name -> "🌧️"
+        WeatherCategory.RAIN.name, WeatherCategory.HEAVY_RAIN.name -> "🌧️"
         WeatherCategory.SNOW.name -> "❄️"
-        WeatherCategory.THUNDERSTORM.name -> "⛈️"
+        WeatherCategory.THUNDER.name -> "⛈️"
         else -> "🌤️"
     }
 

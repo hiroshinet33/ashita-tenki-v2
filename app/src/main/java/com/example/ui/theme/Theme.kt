@@ -12,15 +12,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
 private val DarkColorScheme = darkColorScheme(
-    primary = SkyBlueLight,
+    primary = SkyLight,
     onPrimary = Color(0xFF04224A),
     primaryContainer = Color(0xFF0E3A78),
-    onPrimaryContainer = SkyBlueContainer,
-    secondary = SunAmberLight,
+    onPrimaryContainer = SkyContainer,
+    secondary = AmberLight,
     onSecondary = Color(0xFF422006),
     secondaryContainer = Color(0xFF6B3A09),
-    onSecondaryContainer = SunAmberContainer,
-    tertiary = Color(0xFF38BDF8),
+    onSecondaryContainer = AmberContainer,
+    tertiary = SkyBright,
     background = TwilightNavyBackground,
     onBackground = StarlightWhite,
     surface = TwilightCardSurface,
@@ -31,23 +31,23 @@ private val DarkColorScheme = darkColorScheme(
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = SkyBluePrimary,
+    primary = SkyPrimary,
     onPrimary = Color.White,
-    primaryContainer = SkyBlueContainer,
-    onPrimaryContainer = OnSkyBlueContainer,
-    secondary = SunAmberSecondary,
+    primaryContainer = SkyContainer,
+    onPrimaryContainer = OnSkyContainer,
+    secondary = AmberAccent,
     onSecondary = Color.White,
-    secondaryContainer = SunAmberContainer,
-    onSecondaryContainer = OnSunAmberContainer,
-    tertiary = TealRainTertiary,
-    tertiaryContainer = TealRainContainer,
-    background = MorningCloudBackground,
-    onBackground = InkSlate,
+    secondaryContainer = AmberContainer,
+    onSecondaryContainer = OnAmberContainer,
+    tertiary = SkyBright,
+    tertiaryContainer = SkySoftBg,
+    background = WebPageBackground,
+    onBackground = Slate900,
     surface = CrispWhiteSurface,
-    onSurface = InkSlate,
-    surfaceVariant = SoftSkySurfaceVariant,
-    onSurfaceVariant = MutedSlate,
-    outline = SubtleOutline
+    onSurface = Slate900,
+    surfaceVariant = SoftSlateSurface,
+    onSurfaceVariant = Slate500,
+    outline = SkyContainer
 )
 
 @Composable

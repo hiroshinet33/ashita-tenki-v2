@@ -1,0 +1,6 @@
+{
+  "name": "あした天気",
+  "description": "明日の天気と服装がひと目でわかる日本語のお天気PWA",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

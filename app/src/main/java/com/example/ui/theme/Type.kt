@@ -8,11 +8,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.example.R
 
-val OutfitFontFamily = FontFamily(
-    Font(R.font.outfit, FontWeight.Normal),
-    Font(R.font.outfit, FontWeight.Medium),
-    Font(R.font.outfit, FontWeight.SemiBold),
-    Font(R.font.outfit, FontWeight.Bold)
+val ZenMaruFontFamily = FontFamily(
+    Font(R.font.zen_maru_gothic, FontWeight.Normal),
+    Font(R.font.zen_maru_gothic, FontWeight.Medium),
+    Font(R.font.zen_maru_gothic, FontWeight.SemiBold),
+    Font(R.font.zen_maru_gothic, FontWeight.Bold)
 )
 
 val PlusJakartaFontFamily = FontFamily(
@@ -22,42 +22,44 @@ val PlusJakartaFontFamily = FontFamily(
     Font(R.font.plus_jakarta_sans, FontWeight.Bold)
 )
 
+val DisplayFontFamily = PlusJakartaFontFamily
+
 val Typography = Typography(
     displayLarge = TextStyle(
-        fontFamily = OutfitFontFamily,
+        fontFamily = DisplayFontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 60.sp,
-        lineHeight = 66.sp,
+        fontSize = 46.sp,
+        lineHeight = 52.sp,
         letterSpacing = (-1.0).sp
     ),
     displayMedium = TextStyle(
-        fontFamily = OutfitFontFamily,
+        fontFamily = DisplayFontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 42.sp,
-        lineHeight = 48.sp,
+        fontSize = 32.sp,
+        lineHeight = 38.sp,
         letterSpacing = (-0.5).sp
     ),
     headlineMedium = TextStyle(
-        fontFamily = PlusJakartaFontFamily,
+        fontFamily = ZenMaruFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 24.sp,
         lineHeight = 32.sp
     ),
     headlineSmall = TextStyle(
-        fontFamily = PlusJakartaFontFamily,
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = ZenMaruFontFamily,
+        fontWeight = FontWeight.Bold,
         fontSize = 20.sp,
         lineHeight = 28.sp
     ),
     titleLarge = TextStyle(
-        fontFamily = PlusJakartaFontFamily,
+        fontFamily = ZenMaruFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 18.sp,
-        lineHeight = 26.sp
+        lineHeight = 25.sp
     ),
     titleMedium = TextStyle(
-        fontFamily = PlusJakartaFontFamily,
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = ZenMaruFontFamily,
+        fontWeight = FontWeight.Bold,
         fontSize = 16.sp,
         lineHeight = 22.sp
     ),
@@ -65,7 +67,7 @@ val Typography = Typography(
         fontFamily = PlusJakartaFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 15.sp,
-        lineHeight = 23.sp
+        lineHeight = 22.sp
     ),
     bodyMedium = TextStyle(
         fontFamily = PlusJakartaFontFamily,
@@ -81,7 +83,7 @@ val Typography = Typography(
     ),
     labelMedium = TextStyle(
         fontFamily = PlusJakartaFontFamily,
-        fontWeight = FontWeight.Medium,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 12.sp,
         lineHeight = 16.sp
     ),

@@ -24,7 +24,7 @@ object NetworkModule {
             .readTimeout(15, TimeUnit.SECONDS)
             .addInterceptor { chain ->
                 val req = chain.request().newBuilder()
-                    .header("User-Agent", "AshitaTenkiAndroid/1.0")
+                    .header("User-Agent", "AshitaTenkiAndroid/1.1 (https://github.com/hiroshinet33/ashita-tenki-v2)")
                     .build()
                 chain.proceed(req)
             }

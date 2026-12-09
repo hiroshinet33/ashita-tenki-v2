@@ -56,7 +56,8 @@ class WeatherWidgetSyncWorker(
 
         val style = prefs.outfitStyleFlow.first()
         val sensitivity = prefs.thermalSensitivityFlow.first()
-        val snapshot = ClothingAdvisor.buildWidgetSnapshot(bundle, style, sensitivity)
+        val gender = prefs.outfitGenderFlow.first()
+        val snapshot = ClothingAdvisor.buildWidgetSnapshot(bundle, style, sensitivity, gender)
             ?: return Result.success()
 
         prefs.saveWidgetSnapshot(snapshot)

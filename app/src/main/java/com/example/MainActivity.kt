@@ -16,6 +16,7 @@ import com.example.data.local.CityPreferencesDataStore
 import com.example.data.local.LocationHelper
 import com.example.data.remote.NetworkModule
 import com.example.data.repository.WeatherRepository
+import com.example.ui.WeatherUiState
 import com.example.ui.WeatherViewModel
 import com.example.ui.screens.CitySearchScreen
 import com.example.ui.screens.WeatherHomeScreen
@@ -63,6 +64,12 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                val activeCity = when (val s = weatherState) {
+                    is WeatherUiState.Loading -> s.city
+                    is WeatherUiState.Success -> s.bundle.city
+                    is WeatherUiState.Error -> s.city
+                }
+
                 NavHost(
                     navController = navController,
                     startDestination = ROUTE_HOME
@@ -71,35 +78,40 @@ class MainActivity : ComponentActivity() {
                         WeatherHomeScreen(
                             uiState = weatherState,
                             radarState = radarState,
+                            isLocating = searchState.isLocating,
                             locationMessage = searchState.locationMessage,
                             shouldPromptInitialLocation = shouldPromptInitialLocation,
                             onInitialLocationHandled = { viewModel.markInitialLocationPromptHandled() },
                             onOpenCitySearch = { navController.navigate(ROUTE_CITY_SEARCH) },
+                            onSelectCity = { city -> viewModel.selectCity(city) },
+                            onToggleFavoriteCity = { city -> viewModel.toggleFavoriteCity(city) },
                             onRequestCurrentLocation = { showError ->
                                 viewModel.fetchCurrentLocationWeather(showFailureMessage = showError)
                             },
                             onRefresh = { viewModel.refreshWeather() },
-                            onSelectDayOffset = { offset -> viewModel.selectDayByOffset(offset) },
+                            onSelectDayTab = { tab -> viewModel.selectDayTab(tab) },
+                            onSelectDayFromSevenDay = { index -> viewModel.selectDayFromSevenDay(index) },
                             onSelectOutfitStyle = { style -> viewModel.setOutfitStyle(style) },
+                            onSelectOutfitGender = { gender -> viewModel.setOutfitGender(gender) },
                             onSelectThermalSensitivity = { sens -> viewModel.setThermalSensitivity(sens) },
                             onToggleRadarPlay = { viewModel.toggleRadarPlay() },
                             onSelectRadarFrame = { idx -> viewModel.selectRadarFrame(idx) },
                             onRadarZoomIn = { viewModel.zoomRadarIn() },
                             onRadarZoomOut = { viewModel.zoomRadarOut() },
                             onSetRadarZoom = { z -> viewModel.setRadarZoom(z) },
-                            onRetryRadar = { viewModel.loadRainRadar() },
-                            onDismissLocationMessage = { viewModel.clearLocationMessage() }
+                            onRetryRadar = { viewModel.loadRainRadar() }
                         )
                     }
                     composable(ROUTE_CITY_SEARCH) {
                         CitySearchScreen(
                             searchState = searchState,
+                            activeCity = activeCity,
                             onQueryChange = { viewModel.updateSearchQuery(it) },
                             onSelectCity = { city ->
                                 viewModel.selectCity(city)
                                 navController.popBackStack()
                             },
-                            onRemoveSavedCity = { id -> viewModel.removeSavedCity(id) },
+                            onToggleFavorite = { city -> viewModel.toggleFavoriteCity(city) },
                             onUseCurrentLocation = {
                                 viewModel.fetchCurrentLocationWeather(
                                     showFailureMessage = true,
