@@ -1,5 +1,10 @@
 package com.example.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -66,7 +71,6 @@ import com.example.ui.theme.SkyContainer
 import com.example.ui.theme.SkyInk
 import com.example.ui.theme.SkyPrimary
 import com.example.ui.theme.SkySoftBg
-import com.example.ui.theme.Slate200
 import com.example.ui.theme.Slate400
 import com.example.ui.theme.Slate600
 
@@ -130,7 +134,7 @@ fun OutfitAdvisorCard(
             modifier = Modifier.padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Header + Gender / Style / Thermal Sensitivity Switchers
+            // 1. Header + Gender / Style / Thermal Sensitivity Switchers
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Column {
                     Text(
@@ -150,22 +154,20 @@ fun OutfitAdvisorCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Gender Segmented Group
+                    // Distinct Color-Coded Gender Segmented Group (Sky for 男性, Rose for 女性)
                     SegmentedGroupContainer {
                         OutfitGender.entries.forEach { item ->
                             val selected = item == gender
-                            val activeTint = if (item == OutfitGender.MALE) SkyPrimary else RoseAccent
-                            val activeText = if (item == OutfitGender.MALE) {
-                                if (isDark) Color(0xFFE0F2FE) else OnSkyContainer
-                            } else {
-                                if (isDark) Color(0xFFFCE7F3) else RoseInk
-                            }
+                            val activeBg = if (item == OutfitGender.MALE) SkyPrimary else Color(0xFFE11D48)
                             SegmentedToggleItem(
                                 selected = selected,
                                 label = item.labelJa,
                                 icon = Icons.Rounded.Person,
-                                iconTint = if (selected) activeTint else activeTint.copy(alpha = 0.8f),
-                                activeTextColor = activeText,
+                                iconTint = if (selected) Color.White else {
+                                    if (item == OutfitGender.MALE) SkyPrimary else RoseAccent
+                                },
+                                activeBgColor = activeBg,
+                                activeTextColor = Color.White,
                                 onClick = { onChangeGender(item) },
                                 modifier = Modifier.testTag("gender_toggle_${item.name}")
                             )
@@ -186,6 +188,7 @@ fun OutfitAdvisorCard(
                                 label = item.labelJa,
                                 icon = icon,
                                 iconTint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                activeBgColor = if (isDark) Color(0xFF1F385E) else Color.White,
                                 activeTextColor = if (isDark) Color(0xFFE0F2FE) else OnSkyContainer,
                                 onClick = { onChangeStyleMode(item) },
                                 modifier = Modifier.testTag("style_toggle_${item.name}")
@@ -219,6 +222,7 @@ fun OutfitAdvisorCard(
                                 label = item.labelJa,
                                 icon = icon,
                                 iconTint = iconTint,
+                                activeBgColor = if (isDark) Color(0xFF1F385E) else Color.White,
                                 activeTextColor = activeColor,
                                 onClick = { onChangeSensitivity(item) },
                                 modifier = Modifier.testTag("sensitivity_toggle_${item.name}")
@@ -228,7 +232,123 @@ fun OutfitAdvisorCard(
                 }
             }
 
-            // Outerwear Necessity Callout
+            // 2. Outfit Preview + Items IMMEDIATELY below the switchers for instant visual feedback
+            AnimatedContent(
+                targetState = Triple(gender, styleMode, recommendation.clothingTier),
+                transitionSpec = {
+                    fadeIn(animationSpec = tween(180)) togetherWith fadeOut(animationSpec = tween(140))
+                },
+                label = "outfit_gender_style_transition"
+            ) {
+                val badgeBg = if (gender == OutfitGender.FEMALE) {
+                    if (isDark) Color(0xFF4C1D35) else Color(0xFFFFE4E6)
+                } else {
+                    if (isDark) Color(0xFF163559) else SkyContainer
+                }
+                val badgeFg = if (gender == OutfitGender.FEMALE) {
+                    if (isDark) Color(0xFFFBCFE8) else RoseInk
+                } else {
+                    if (isDark) Color(0xFFBAE6FD) else OnSkyContainer
+                }
+                val coordeLabel = if (gender == OutfitGender.MALE) "男性コーデ" else "女性コーデ"
+                val styleShort = if (styleMode == OutfitStyle.WORK_SMART) "きれいめ" else "カジュアル"
+
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        OutfitIllustration(
+                            tier = recommendation.clothingTier,
+                            style = styleMode,
+                            gender = gender,
+                            rainy = isRainy,
+                            regionalFormal = isRegionalFormal
+                        )
+
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = badgeBg
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.AutoAwesome,
+                                        contentDescription = null,
+                                        tint = if (gender == OutfitGender.FEMALE) RoseAccent else AmberAccent,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = "$coordeLabel · $styleShort",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = badgeFg,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+
+                            Text(
+                                text = recommendation.headline,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+
+                            Text(
+                                text = recommendation.summary,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(color = if (isDark) MaterialTheme.colorScheme.outline else Color(0xFFF1F5F9))
+
+                    // Garment Item Breakdown (2x2 Grid)
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            GarmentDetailCell(
+                                label = "アウター",
+                                value = recommendation.items.outerwear,
+                                modifier = Modifier.weight(1f)
+                            )
+                            GarmentDetailCell(
+                                label = "トップス",
+                                value = recommendation.items.top,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            GarmentDetailCell(
+                                label = "ボトムス",
+                                value = recommendation.items.bottom,
+                                modifier = Modifier.weight(1f)
+                            )
+                            GarmentDetailCell(
+                                label = "足元・持ち物",
+                                value = "${recommendation.items.shoes} · ${recommendation.items.extra}",
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 3. Outerwear Necessity Callout
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -275,7 +395,7 @@ fun OutfitAdvisorCard(
                 }
             }
 
-            // Regional Business / Formal Attire Note (when applicable)
+            // 4. Regional Business / Formal Attire Note (when applicable)
             recommendation.localStyleNote?.let { note ->
                 Box(
                     modifier = Modifier
@@ -320,98 +440,9 @@ fun OutfitAdvisorCard(
                 }
             }
 
-            // Recommended Outfit Summary + Silhouette + 2x2 Garment Grid
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalAlignment = Alignment.Top
-            ) {
-                OutfitIllustration(
-                    tier = recommendation.clothingTier,
-                    style = styleMode,
-                    gender = gender,
-                    rainy = isRainy,
-                    regionalFormal = isRegionalFormal
-                )
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AutoAwesome,
-                            contentDescription = null,
-                            tint = AmberAccent,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Text(
-                            text = "おすすめの服装（${gender.labelJa} · ${
-                                if (styleMode == OutfitStyle.WORK_SMART) "きれいめ" else "カジュアル"
-                            }）",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
-                    Text(
-                        text = recommendation.headline,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-
-                    Text(
-                        text = recommendation.summary,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
             HorizontalDivider(color = if (isDark) MaterialTheme.colorScheme.outline else Color(0xFFF1F5F9))
 
-            // Garment Item Breakdown (2x2 Grid)
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    GarmentDetailCell(
-                        label = "アウター",
-                        value = recommendation.items.outerwear,
-                        modifier = Modifier.weight(1f)
-                    )
-                    GarmentDetailCell(
-                        label = "トップス",
-                        value = recommendation.items.top,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    GarmentDetailCell(
-                        label = "ボトムス",
-                        value = recommendation.items.bottom,
-                        modifier = Modifier.weight(1f)
-                    )
-                    GarmentDetailCell(
-                        label = "足元・持ち物",
-                        value = "${recommendation.items.shoes} · ${recommendation.items.extra}",
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-
-            HorizontalDivider(color = if (isDark) MaterialTheme.colorScheme.outline else Color(0xFFF1F5F9))
-
-            // Morning / Noon / Evening / Night Outfit Guide
+            // 5. Morning / Noon / Evening / Night Outfit Guide
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = "朝・昼・夕・夜の服装目安",
@@ -485,6 +516,7 @@ private fun SegmentedToggleItem(
     label: String,
     icon: ImageVector,
     iconTint: Color,
+    activeBgColor: Color,
     activeTextColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -493,11 +525,7 @@ private fun SegmentedToggleItem(
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(12.dp),
-        color = if (selected) {
-            if (isDark) Color(0xFF1F385E) else Color.White
-        } else {
-            Color.Transparent
-        },
+        color = if (selected) activeBgColor else Color.Transparent,
         shadowElevation = if (selected) 1.dp else 0.dp,
         modifier = modifier.minimumInteractiveComponentSize()
     ) {

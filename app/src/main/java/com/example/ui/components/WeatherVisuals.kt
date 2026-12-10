@@ -266,127 +266,223 @@ fun OutfitIllustration(
 ) {
     val isWork = style == OutfitStyle.WORK_SMART
     val isFemale = gender == OutfitGender.FEMALE
+    val isDark = isSystemInDarkTheme()
 
-    val outerColor = if (isWork) {
-        when (tier) {
-            1 -> Color(0xFF334155)
-            2 -> Color(0xFF475569)
-            else -> Color(0xFFD6B88D)
+    val outerColor = if (isFemale) {
+        if (isWork) {
+            when (tier) {
+                1 -> Color(0xFFC07D6B) // Warm rose-camel long coat
+                2 -> Color(0xFFD6A48E) // Soft taupe-beige trench
+                else -> Color(0xFFE8B4BC) // Dusty rose jacket
+            }
+        } else {
+            when (tier) {
+                1 -> Color(0xFFE11D48).copy(alpha = 0.82f) // Berry-rose winter down coat
+                2 -> Color(0xFFEC4899).copy(alpha = 0.78f) // Soft coral-pink blouson
+                else -> Color(0xFFF472B6).copy(alpha = 0.85f) // Light pink cardigan/jacket
+            }
         }
     } else {
-        when (tier) {
-            1 -> Color(0xFF0284C7)
-            2 -> Color(0xFF0369A1)
-            else -> Color(0xFF38BDF8)
+        if (isWork) {
+            when (tier) {
+                1 -> Color(0xFF1E293B) // Charcoal navy coat
+                2 -> Color(0xFF334155) // Slate chester coat
+                else -> Color(0xFF64748B) // Cool slate tailored jacket
+            }
+        } else {
+            when (tier) {
+                1 -> Color(0xFF0284C7) // Sky-blue winter down jacket
+                2 -> Color(0xFF0369A1) // Deep marine mountain parka
+                else -> Color(0xFF38BDF8) // Light blue denim/coach jacket
+            }
         }
     }
 
     val topColor = when {
-        regionalFormal -> if (isFemale) Color(0xFFFFF7ED) else Color(0xFFF0F9FF)
-        isWork -> if (tier <= 2) Color(0xFFF1F5F9) else Color.White
+        regionalFormal -> if (isFemale) Color(0xFFFFF1F2) else Color(0xFFF0F9FF)
+        isFemale && isWork -> Color(0xFFFFF5F7)
+        isFemale && !isWork -> when (tier) {
+            1, 2 -> Color(0xFFFCE7F3)
+            5, 6 -> Color(0xFFFDA4AF)
+            else -> Color(0xFFFFF1F2)
+        }
+        isWork -> if (tier <= 2) Color(0xFFE2E8F0) else Color.White
         tier <= 2 -> Color(0xFFE0F2FE)
         tier == 5 || tier == 6 -> Color(0xFFFEF3C7)
         else -> Color(0xFFF8FAFC)
     }
 
     val bottomColor = when {
-        isFemale && isWork -> Color(0xFF334155)
-        isWork -> Color(0xFF1E293B)
-        else -> Color(0xFF334155)
+        isFemale && isWork -> Color(0xFF475569)
+        isFemale -> Color(0xFF64748B)
+        isWork -> Color(0xFF0F172A)
+        else -> Color(0xFF1E3A5F)
+    }
+
+    val frameBgColors = if (isFemale) {
+        if (isDark) listOf(Color(0xFF351D2B), Color(0xFF1E2538))
+        else listOf(Color(0xFFFFF1F2), Color.White)
+    } else {
+        if (isDark) listOf(Color(0xFF142C47), Color(0xFF162540))
+        else listOf(SkySoftBg, Color.White)
+    }
+    val frameBorder = if (isFemale) {
+        if (isDark) Color(0xFF6B2D47) else Color(0xFFFECDD3)
+    } else {
+        if (isDark) Color(0xFF284B75) else SkyContainer
     }
 
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
-            .size(width = 92.dp, height = 108.dp)
+            .size(width = 96.dp, height = 112.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(SkySoftBg, Color.White)
-                )
-            )
-            .border(1.dp, SkyContainer, RoundedCornerShape(16.dp))
+            .background(Brush.verticalGradient(colors = frameBgColors))
+            .border(1.dp, frameBorder, RoundedCornerShape(16.dp))
     ) {
-        Canvas(modifier = Modifier.size(width = 76.dp, height = 92.dp)) {
+        Canvas(modifier = Modifier.size(width = 78.dp, height = 96.dp)) {
             val sx = size.width / 96f
             val sy = size.height / 112f
 
-            // Bottoms
-            val bottomPath = if (isFemale && (isWork || tier >= 4)) {
-                Path().apply {
-                    moveTo(35f * sx, 61f * sy)
-                    lineTo(61f * sx, 61f * sy)
-                    lineTo(69f * sx, 95f * sy)
-                    lineTo(27f * sx, 95f * sy)
-                    close()
+            // 1. Bottoms (Female: A-line skirt in all tiers; Male: straight trousers or shorts)
+            val bottomPath = when {
+                isFemale -> {
+                    // Flared midi/A-line skirt so female silhouette is unmistakable in every tier (including winter)
+                    Path().apply {
+                        moveTo(35f * sx, 60f * sy)
+                        lineTo(61f * sx, 60f * sy)
+                        lineTo(72f * sx, 94f * sy)
+                        lineTo(24f * sx, 94f * sy)
+                        close()
+                    }
                 }
-            } else if (tier == 6 && !isWork) {
-                Path().apply {
-                    moveTo(34f * sx, 62f * sy)
-                    lineTo(62f * sx, 62f * sy)
-                    lineTo(65f * sx, 84f * sy)
-                    lineTo(52f * sx, 84f * sy)
-                    lineTo(48f * sx, 72f * sy)
-                    lineTo(44f * sx, 84f * sy)
-                    lineTo(31f * sx, 84f * sy)
-                    close()
+                tier == 6 && !isWork -> {
+                    Path().apply {
+                        moveTo(33f * sx, 62f * sy)
+                        lineTo(63f * sx, 62f * sy)
+                        lineTo(66f * sx, 84f * sy)
+                        lineTo(52f * sx, 84f * sy)
+                        lineTo(48f * sx, 72f * sy)
+                        lineTo(44f * sx, 84f * sy)
+                        lineTo(30f * sx, 84f * sy)
+                        close()
+                    }
                 }
-            } else {
-                Path().apply {
-                    moveTo(34f * sx, 62f * sy)
-                    lineTo(62f * sx, 62f * sy)
-                    lineTo(66f * sx, 100f * sy)
-                    lineTo(52f * sx, 100f * sy)
-                    lineTo(48f * sx, 78f * sy)
-                    lineTo(44f * sx, 100f * sy)
-                    lineTo(30f * sx, 100f * sy)
-                    close()
+                else -> {
+                    Path().apply {
+                        moveTo(33f * sx, 62f * sy)
+                        lineTo(63f * sx, 62f * sy)
+                        lineTo(66f * sx, 102f * sy)
+                        lineTo(52f * sx, 102f * sy)
+                        lineTo(48f * sx, 78f * sy)
+                        lineTo(44f * sx, 102f * sy)
+                        lineTo(30f * sx, 102f * sy)
+                        close()
+                    }
                 }
             }
             drawPath(bottomPath, bottomColor)
 
-            // Inner Top
+            // Female winter tights/boots accent lines below skirt in cold tiers 1..2
+            if (isFemale && tier <= 2) {
+                drawLine(
+                    color = Color(0xFF1E293B),
+                    start = Offset(40f * sx, 94f * sy),
+                    end = Offset(40f * sx, 104f * sy),
+                    strokeWidth = 5.5f * sx,
+                    cap = StrokeCap.Round
+                )
+                drawLine(
+                    color = Color(0xFF1E293B),
+                    start = Offset(56f * sx, 94f * sy),
+                    end = Offset(56f * sx, 104f * sy),
+                    strokeWidth = 5.5f * sx,
+                    cap = StrokeCap.Round
+                )
+            }
+
+            // 2. Inner Top (Female has softer slightly tapered waist; Male has broader squared shoulders)
             val topPath = if (tier <= 4 && !regionalFormal) {
-                Path().apply {
-                    moveTo(32f * sx, 22f * sy)
-                    lineTo(42f * sx, 18f * sy)
-                    lineTo(54f * sx, 18f * sy)
-                    lineTo(64f * sx, 22f * sy)
-                    lineTo(76f * sx, 44f * sy)
-                    lineTo(68f * sx, 49f * sy)
-                    lineTo(61f * sx, 35f * sy)
-                    lineTo(61f * sx, 65f * sy)
-                    lineTo(35f * sx, 65f * sy)
-                    lineTo(35f * sx, 35f * sy)
-                    lineTo(28f * sx, 49f * sy)
-                    lineTo(20f * sx, 44f * sy)
-                    close()
+                if (isFemale) {
+                    Path().apply {
+                        moveTo(34f * sx, 22f * sy)
+                        lineTo(42f * sx, 18f * sy)
+                        lineTo(54f * sx, 18f * sy)
+                        lineTo(62f * sx, 22f * sy)
+                        lineTo(74f * sx, 44f * sy)
+                        lineTo(67f * sx, 49f * sy)
+                        lineTo(60f * sx, 36f * sy)
+                        lineTo(60f * sx, 62f * sy)
+                        lineTo(36f * sx, 62f * sy)
+                        lineTo(36f * sx, 36f * sy)
+                        lineTo(29f * sx, 49f * sy)
+                        lineTo(22f * sx, 44f * sy)
+                        close()
+                    }
+                } else {
+                    Path().apply {
+                        moveTo(31f * sx, 22f * sy)
+                        lineTo(42f * sx, 18f * sy)
+                        lineTo(54f * sx, 18f * sy)
+                        lineTo(65f * sx, 22f * sy)
+                        lineTo(78f * sx, 45f * sy)
+                        lineTo(69f * sx, 50f * sy)
+                        lineTo(62f * sx, 35f * sy)
+                        lineTo(62f * sx, 65f * sy)
+                        lineTo(34f * sx, 65f * sy)
+                        lineTo(34f * sx, 35f * sy)
+                        lineTo(27f * sx, 50f * sy)
+                        lineTo(18f * sx, 45f * sy)
+                        close()
+                    }
                 }
             } else {
-                Path().apply {
-                    moveTo(32f * sx, 22f * sy)
-                    lineTo(42f * sx, 18f * sy)
-                    lineTo(54f * sx, 18f * sy)
-                    lineTo(64f * sx, 22f * sy)
-                    lineTo(74f * sx, 36f * sy)
-                    lineTo(67f * sx, 42f * sy)
-                    lineTo(61f * sx, 34f * sy)
-                    lineTo(61f * sx, 65f * sy)
-                    lineTo(35f * sx, 65f * sy)
-                    lineTo(35f * sx, 34f * sy)
-                    lineTo(29f * sx, 42f * sy)
-                    lineTo(22f * sx, 36f * sy)
-                    close()
+                if (isFemale) {
+                    Path().apply {
+                        moveTo(34f * sx, 22f * sy)
+                        lineTo(42f * sx, 18f * sy)
+                        lineTo(54f * sx, 18f * sy)
+                        lineTo(62f * sx, 22f * sy)
+                        lineTo(72f * sx, 35f * sy)
+                        lineTo(65f * sx, 41f * sy)
+                        lineTo(60f * sx, 34f * sy)
+                        lineTo(61f * sx, 62f * sy)
+                        lineTo(35f * sx, 62f * sy)
+                        lineTo(36f * sx, 34f * sy)
+                        lineTo(31f * sx, 41f * sy)
+                        lineTo(24f * sx, 35f * sy)
+                        close()
+                    }
+                } else {
+                    Path().apply {
+                        moveTo(31f * sx, 22f * sy)
+                        lineTo(42f * sx, 18f * sy)
+                        lineTo(54f * sx, 18f * sy)
+                        lineTo(65f * sx, 22f * sy)
+                        lineTo(75f * sx, 36f * sy)
+                        lineTo(68f * sx, 42f * sy)
+                        lineTo(62f * sx, 34f * sy)
+                        lineTo(62f * sx, 65f * sy)
+                        lineTo(34f * sx, 65f * sy)
+                        lineTo(34f * sx, 34f * sy)
+                        lineTo(28f * sx, 42f * sy)
+                        lineTo(21f * sx, 36f * sy)
+                        close()
+                    }
                 }
             }
             drawPath(topPath, topColor)
             drawPath(
                 topPath,
-                color = if (regionalFormal) Color(0xFF7DD3FC) else Color(0xFFCBD5E1),
-                style = Stroke(1.2f * sx, join = StrokeJoin.Round)
+                color = when {
+                    regionalFormal -> Color(0xFF7DD3FC)
+                    isFemale -> Color(0xFFFBCFE8)
+                    else -> Color(0xFFCBD5E1)
+                },
+                style = Stroke(1.3f * sx, join = StrokeJoin.Round)
             )
 
-            // Collar / Embroidery
+            // 3. Collar / Neckline
             when {
                 regionalFormal -> {
                     val vCollar = Path().apply {
@@ -403,91 +499,142 @@ fun OutfitIllustration(
                         pathEffect = PathEffect.dashPathEffect(floatArrayOf(2f * sy, 3f * sy))
                     )
                 }
-                isWork && !isFemale -> {
+                !isFemale -> {
                     val vCollar = Path().apply {
                         moveTo(42f * sx, 18f * sy)
-                        lineTo(48f * sx, 25f * sy)
+                        lineTo(48f * sx, 26f * sy)
                         lineTo(54f * sx, 18f * sy)
                     }
-                    drawPath(vCollar, Color(0xFF64748B), style = Stroke(1.6f * sx, cap = StrokeCap.Round))
+                    drawPath(
+                        vCollar,
+                        if (isWork) Color(0xFF475569) else Color(0xFF64748B),
+                        style = Stroke(1.7f * sx, cap = StrokeCap.Round)
+                    )
+                    if (isWork) {
+                        // Subtle necktie accent for male business look
+                        val tie = Path().apply {
+                            moveTo(48f * sx, 25f * sy)
+                            lineTo(50.2f * sx, 37f * sy)
+                            lineTo(48f * sx, 43f * sy)
+                            lineTo(45.8f * sx, 37f * sy)
+                            close()
+                        }
+                        drawPath(tie, Color(0xFF0284C7))
+                    }
                 }
-                isWork && isFemale -> {
+                else -> {
+                    // Female rounded scoop neckline + subtle necklace/ribbon dot
                     val scoop = Path().apply {
                         moveTo(40f * sx, 19f * sy)
-                        cubicTo(44f * sx, 24f * sy, 52f * sx, 24f * sy, 56f * sx, 19f * sy)
+                        cubicTo(44f * sx, 25f * sy, 52f * sx, 25f * sy, 56f * sx, 19f * sy)
                     }
-                    drawPath(scoop, Color(0xFF64748B), style = Stroke(1.6f * sx, cap = StrokeCap.Round))
+                    drawPath(scoop, Color(0xFFBE185D).copy(alpha = 0.55f), style = Stroke(1.6f * sx, cap = StrokeCap.Round))
                 }
             }
 
-            // Outerwear layer for tiers 1, 2, 3
+            // 4. Outerwear layer for tiers 1, 2, 3 (distinct Female A-line/cropped cut vs Male straight boxy cut)
             if (tier <= 3 && !regionalFormal) {
                 when (tier) {
                     1 -> {
-                        val coat = Path().apply {
-                            moveTo(30f * sx, 20f * sy)
-                            lineTo(41f * sx, 16f * sy)
-                            lineTo(55f * sx, 16f * sy)
-                            lineTo(66f * sx, 20f * sy)
-                            lineTo(79f * sx, 46f * sy)
-                            lineTo(70f * sx, 51f * sy)
-                            lineTo(63f * sx, 35f * sy)
-                            lineTo(63f * sx, 77f * sy)
-                            lineTo(51f * sx, 77f * sy)
-                            lineTo(51f * sx, 36f * sy)
-                            lineTo(45f * sx, 36f * sy)
-                            lineTo(45f * sx, 77f * sy)
-                            lineTo(33f * sx, 77f * sy)
-                            lineTo(33f * sx, 35f * sy)
-                            lineTo(26f * sx, 51f * sy)
-                            lineTo(17f * sx, 46f * sy)
-                            close()
+                        if (isFemale) {
+                            // Female A-line flared winter coat (leaving skirt flare visible below)
+                            val coat = Path().apply {
+                                moveTo(32f * sx, 20f * sy)
+                                lineTo(41f * sx, 16f * sy)
+                                lineTo(55f * sx, 16f * sy)
+                                lineTo(64f * sx, 20f * sy)
+                                lineTo(76f * sx, 45f * sy)
+                                lineTo(68f * sx, 50f * sy)
+                                lineTo(61f * sx, 36f * sy)
+                                lineTo(64f * sx, 73f * sy)
+                                lineTo(51f * sx, 73f * sy)
+                                lineTo(50f * sx, 36f * sy)
+                                lineTo(46f * sx, 36f * sy)
+                                lineTo(45f * sx, 73f * sy)
+                                lineTo(32f * sx, 73f * sy)
+                                lineTo(35f * sx, 36f * sy)
+                                lineTo(28f * sx, 50f * sy)
+                                lineTo(20f * sx, 45f * sy)
+                                close()
+                            }
+                            drawPath(coat, outerColor.copy(alpha = 0.95f))
+                        } else {
+                            // Male broad boxy winter coat / down jacket
+                            val coat = Path().apply {
+                                moveTo(29f * sx, 20f * sy)
+                                lineTo(41f * sx, 16f * sy)
+                                lineTo(55f * sx, 16f * sy)
+                                lineTo(67f * sx, 20f * sy)
+                                lineTo(80f * sx, 46f * sy)
+                                lineTo(70f * sx, 51f * sy)
+                                lineTo(63f * sx, 35f * sy)
+                                lineTo(63f * sx, 77f * sy)
+                                lineTo(51f * sx, 77f * sy)
+                                lineTo(51f * sx, 36f * sy)
+                                lineTo(45f * sx, 36f * sy)
+                                lineTo(45f * sx, 77f * sy)
+                                lineTo(33f * sx, 77f * sy)
+                                lineTo(33f * sx, 35f * sy)
+                                lineTo(26f * sx, 51f * sy)
+                                lineTo(16f * sx, 46f * sy)
+                                close()
+                            }
+                            drawPath(coat, outerColor.copy(alpha = 0.95f))
+                            // Puffer quilt seams for male casual winter
+                            if (!isWork) {
+                                drawLine(Color.White.copy(alpha = 0.25f), Offset(33f * sx, 49f * sy), Offset(45f * sx, 49f * sy), 1.4f * sx)
+                                drawLine(Color.White.copy(alpha = 0.25f), Offset(51f * sx, 49f * sy), Offset(63f * sx, 49f * sy), 1.4f * sx)
+                                drawLine(Color.White.copy(alpha = 0.25f), Offset(33f * sx, 62f * sy), Offset(45f * sx, 62f * sy), 1.4f * sx)
+                                drawLine(Color.White.copy(alpha = 0.25f), Offset(51f * sx, 62f * sy), Offset(63f * sx, 62f * sy), 1.4f * sx)
+                            }
                         }
-                        drawPath(coat, outerColor.copy(alpha = 0.95f))
                     }
                     2 -> {
+                        val hemY = if (isFemale) 62f else 69f
+                        val shoulderShift = if (isFemale) 2f else 0f
                         val jacket = Path().apply {
-                            moveTo(30f * sx, 20f * sy)
+                            moveTo((30f + shoulderShift) * sx, 20f * sy)
                             lineTo(41f * sx, 16f * sy)
                             lineTo(55f * sx, 16f * sy)
-                            lineTo(66f * sx, 20f * sy)
-                            lineTo(79f * sx, 44f * sy)
-                            lineTo(70f * sx, 49f * sy)
-                            lineTo(63f * sx, 35f * sy)
-                            lineTo(63f * sx, 69f * sy)
-                            lineTo(51f * sx, 69f * sy)
+                            lineTo((66f - shoulderShift) * sx, 20f * sy)
+                            lineTo((79f - shoulderShift) * sx, 44f * sy)
+                            lineTo((70f - shoulderShift) * sx, 49f * sy)
+                            lineTo(62f * sx, 35f * sy)
+                            lineTo(62f * sx, hemY * sy)
+                            lineTo(51f * sx, hemY * sy)
                             lineTo(51f * sx, 34f * sy)
                             lineTo(45f * sx, 34f * sy)
-                            lineTo(45f * sx, 69f * sy)
-                            lineTo(33f * sx, 69f * sy)
-                            lineTo(33f * sx, 35f * sy)
-                            lineTo(26f * sx, 49f * sy)
-                            lineTo(17f * sx, 44f * sy)
+                            lineTo(45f * sx, hemY * sy)
+                            lineTo(34f * sx, hemY * sy)
+                            lineTo(34f * sx, 35f * sy)
+                            lineTo((26f + shoulderShift) * sx, 49f * sy)
+                            lineTo((17f + shoulderShift) * sx, 44f * sy)
                             close()
                         }
                         drawPath(jacket, outerColor.copy(alpha = 0.92f))
                     }
                     else -> {
+                        val hemY = if (isFemale) 60f else 65f
                         val leftOpen = Path().apply {
-                            moveTo(30f * sx, 21f * sy)
+                            moveTo(31f * sx, 21f * sy)
                             lineTo(41f * sx, 17f * sy)
                             lineTo(45f * sx, 17f * sy)
-                            lineTo(45f * sx, 65f * sy)
-                            lineTo(33f * sx, 65f * sy)
-                            lineTo(33f * sx, 36f * sy)
-                            lineTo(26f * sx, 49f * sy)
-                            lineTo(18f * sx, 44f * sy)
+                            lineTo(45f * sx, hemY * sy)
+                            lineTo(34f * sx, hemY * sy)
+                            lineTo(34f * sx, 36f * sy)
+                            lineTo(27f * sx, 49f * sy)
+                            lineTo(19f * sx, 44f * sy)
                             close()
                         }
                         val rightOpen = Path().apply {
-                            moveTo(66f * sx, 21f * sy)
+                            moveTo(65f * sx, 21f * sy)
                             lineTo(55f * sx, 17f * sy)
                             lineTo(51f * sx, 17f * sy)
-                            lineTo(51f * sx, 65f * sy)
-                            lineTo(63f * sx, 65f * sy)
-                            lineTo(63f * sx, 36f * sy)
-                            lineTo(70f * sx, 49f * sy)
-                            lineTo(78f * sx, 44f * sy)
+                            lineTo(51f * sx, hemY * sy)
+                            lineTo(62f * sx, hemY * sy)
+                            lineTo(62f * sx, 36f * sy)
+                            lineTo(69f * sx, 49f * sy)
+                            lineTo(77f * sx, 44f * sy)
                             close()
                         }
                         drawPath(leftOpen, outerColor.copy(alpha = 0.92f))
@@ -496,8 +643,9 @@ fun OutfitIllustration(
                 }
             }
 
-            // Scarf accent on tier 1
+            // 5. Scarf/Stole accent on tier 1 (Female: cozy cream/gold-rose stole; Male: Amber neck warmer/scarf)
             if (tier == 1) {
+                val scarfColor = if (isFemale) Color(0xFFFDE68A) else Color(0xFFF59E0B)
                 val scarf = Path().apply {
                     moveTo(40f * sx, 18f * sy)
                     cubicTo(44f * sx, 22f * sy, 52f * sx, 22f * sy, 56f * sx, 18f * sy)
@@ -505,15 +653,15 @@ fun OutfitIllustration(
                     cubicTo(52f * sx, 28f * sy, 44f * sx, 28f * sy, 40f * sx, 25f * sy)
                     close()
                     moveTo(50f * sx, 23f * sy)
-                    lineTo(55f * sx, 39f * sy)
-                    lineTo(49f * sx, 39f * sy)
+                    lineTo(if (isFemale) 57f * sx else 55f * sx, if (isFemale) 43f * sy else 39f * sy)
+                    lineTo(49f * sx, if (isFemale) 43f * sy else 39f * sy)
                     lineTo(45f * sx, 23f * sy)
                     close()
                 }
-                drawPath(scarf, Color(0xFFF59E0B))
+                drawPath(scarf, scarfColor)
             }
 
-            // Small umbrella badge when rainy
+            // 6. Small umbrella badge when rainy
             if (rainy) {
                 val cx = 78f * sx
                 val cy = 82f * sy
